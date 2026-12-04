@@ -1,0 +1,1 @@
+cp -rn "/tmp/TabletopSimulator/Tabletop Simulator Scripts/"* "/mnt/code/repos/personal/TABLETOP/clashofcultures/"
