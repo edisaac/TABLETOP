@@ -5,6 +5,7 @@ adminOnlyButton = false
 selectColour = {0.3, 1, 0.3}
 textColour = {0.5, 0.5, 0.5}
 allColour = {'Red','Yellow','Blue','Green'}
+deckTagsToShuffle = {'wond', 'event', 'obj', 'Action'}
 dRoll=0
 function onLoad()
     local buttonParams = {}
@@ -44,6 +45,14 @@ function shufflePlayers(object, colour)
     dRoll=dRoll+1
     shufflePlayersDebounce = true
     Turns.enable = false
+
+    for _, tag in ipairs(deckTagsToShuffle) do
+        for _, obj in ipairs(getObjectsWithTag(tag)) do
+            if obj.type == "Deck" then
+                obj.shuffle()
+            end
+        end
+    end
 
     local deselectColour = self:getColorTint()
 
