@@ -43,6 +43,7 @@ function shufflePlayers(object, colour)
 
     dRoll=dRoll+1
     shufflePlayersDebounce = true
+    Turns.enable = false
 
     local deselectColour = self:getColorTint()
 
@@ -149,6 +150,25 @@ function shufflePlayers(object, colour)
             end
 
             coroutine.yield()
+        end
+
+        coroutine.yield()
+
+        local turnOrder = {}
+        for _, c in ipairs(allColour) do
+            if Player[c].seated then
+                table.insert(turnOrder, c)
+            end
+        end
+
+        if #turnOrder > 0 then
+            Turns.type = 2
+            Turns.order = turnOrder
+            Turns.enable = true
+            if Turns.turn_color ~= turnOrder[1] then
+                Turns.turn_color = turnOrder[1]
+            end
+            printToAll("Turns enabled! Order: " .. table.concat(turnOrder, " -> "), textColour)
         end
 
         shufflePlayersDebounce = false
