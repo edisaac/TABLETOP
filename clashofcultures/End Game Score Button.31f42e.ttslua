@@ -73,12 +73,29 @@ function on_click(obj, color, alt_click)
     findEvents()
     findCivs()
 --    self.editButton({index = 0, label = vp})
-printToAll("--------------------")
-printToAll("Red player has " .. PlayerVP[1] .. "VP")
-printToAll("Yellow player has " .. PlayerVP[2] .. "VP")
-printToAll("Blue player has " .. PlayerVP[3] .. "VP")
-printToAll("Green player has " .. PlayerVP[4] .. "VP")
-printToAll("--------------------")
+    local results = {}
+    for i, playerColor in ipairs(Colors) do
+      local playerName = playerColor .. " player"
+      if Player[playerColor] and Player[playerColor].seated then
+        playerName = Player[playerColor].steam_name .. " (" .. playerColor .. ") "
+      end
+      table.insert(results, {
+        color = playerColor,
+        name = playerName,
+        vp = PlayerVP[i]
+      })
+    end
+
+    table.sort(results, function(a, b)
+      return a.vp > b.vp
+    end)
+
+    printToAll("--------------------")
+    for rank, entry in ipairs(results) do
+      local vpText = (entry.vp == math.floor(entry.vp)) and tostring(math.floor(entry.vp)) or tostring(entry.vp)
+      printToAll(rank .. ".\t" .. entry.name .. "\t" .. vpText .. " VP", stringColorToRGB(entry.color))
+    end
+    printToAll("--------------------")
   end
 
 end
