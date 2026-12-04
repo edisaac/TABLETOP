@@ -1,0 +1,79 @@
+--[[@DesignedByChad]]--
+--[[CoCME_TTS_Edix_v1]]--
+--[[TTS Designer and Scripter, Programer, Unity3D, Graphic Design]]--
+--[[Email: DesignedByChad@gmail.com]]--
+--[[Twiter: @DesignedByChad]]--
+--[[If you are looking for a Professional TTS Mod contact me!]]--
+
+--[[ Lua code. See documentation: http://berserk-games.com/knowledgebase/scripting/ --]]
+
+--[[ The onLoad event is called after the game save finishes loading. --]]
+function onLoad()
+end
+
+--[[ The onUpdate event is called once per frame. --]]
+function onUpdate ()
+    --[[ print('onUpdate loop!') --]]
+end
+
+-- Whenever a card leaves a deck, give it the same tags as that deck
+-- used for end game scoring
+function onObjectLeaveContainer(container, object)
+  for i, tag in ipairs(container.getTags()) do
+    object.addTag(tag)
+  end
+end
+
+function getPlayers()
+players = getSeatedPlayers()
+for i, player in ipairs(players) do
+  print(player)
+end
+
+end
+
+
+
+function print_selected_pos_and_rot()
+  local player = getSeatedPlayers()[1]
+  local objects = Player[player].getSelectedObjects()
+  local out = ""
+  local out2 = ""
+  for _, obj in ipairs(objects) do
+    local pos = obj.getPosition()
+    local rot = obj.getRotation()
+    out = out.."{position=Vector("..string.format("%.2f", pos.x) ..", "..string.format("%.2f", pos.y)..", "..string.format("%.2f", pos.z)..")},\n"
+    out2 = out2.."{rotation=Vector("..string.format("%.2f", rot.x)..", "..string.format("%.2f", rot.y)..", "..string.format("%.2f", rot.z)..")},\n"
+  end
+  print(out)
+  print("")
+  print(out2)
+end
+
+
+-- Decks
+ACTION_DECK           = "794a45"
+OBJECTIVE_DECK        = "60e92c"
+CIV_DECK              = "5e7236"
+EVENT_DECK            = "5b30fb"
+WONDER_DECK           = "126889"
+
+-- Zone GUIDs
+MAP_ZONE              = "306f42"
+MAP_ZONE2             = "306f42"
+WONDER_SCORE_ZONES    = {'26d465','782e1d','2e4191','1f4690'}
+OBJECTIVE_SCORE_ZONES = {'15b4f7','1483bd','578558','ddb6d4'}
+ADVANCE_SCORE_ZONES   = {'09fac5','83d94d','20e312','dcab84'}
+EVENTS_SCORE_ZONES    = {'2fe724','df5ace','d53f1d','9161ca'}
+CIV_SORE_ZONES        = {'d97e4f','eef66c','caf3e8','d4d0e0'}
+
+-- Region Setup Info
+
+REGION_DECK              = "9a6ae4"
+START_REGIONS            = {'479faf', 'b5b389', '94c47c', '2f997b'}
+SETTLER_BAG              = {'349c04','e7b287','3bbcba','3dd88c'}
+SETTLEMENT_BAG           = {'426497','9e3ac5','6b9516','ae81bb'}
+MOOD_BAG                 = 'dc6dd2'
+
+FOUR_PLAYER_REGION_POS  = {{0.03, 1.74, -7.75},{-4.46, 1.74, -5.19},{0.02, 1.74, -2.61},{4.52, 1.74, -5.18},{-8.95, 1.74, -2.59},{9.00, 1.74, -2.61},{-4.47, 1.74, -0.01},{4.50, 1.74, -0.02},{-8.93, 1.74, 2.58},{0.04, 1.74, 2.56},{9.00, 1.74, 2.54},{-4.44, 1.74, 5.17},{4.51, 1.74, 5.17},{0.04, 1.74, 7.75}}
+FOUR_PLAYER_START_POS   = {{-6.73, 1.74, -9.02},{6.78, 1.74, -9.03},{6.76, 1.74, 9.02},{-6.71, 1.74, 9.05}}

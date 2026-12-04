@@ -1,0 +1,406 @@
+
+
+
+
+function onLoad()
+  params = {
+    click_function  = "on_click",
+    function_owner  = self,
+    label           = "Setup Map",
+    position        = {0, .2, 0},
+    width           = 5000,
+    height          = 1000,
+    rotation        = {0, 0, 0},
+    font_size       = 600
+  }
+  self.createButton(params)
+
+
+  MAP_ZONE2               = Global.getVar('MAP_ZONE2')
+  REGION_DECK             = Global.getVar('REGION_DECK')
+  CIV_DECK                = Global.getVar('CIV_DECK')
+  ACTION_DECK             = Global.getVar('ACTION_DECK')
+  OBJECTIVE_DECK          = Global.getVar('OBJECTIVE_DECK')
+  WONDER_DECK             = Global.getVar("WONDER_DECK")
+  EVENT_DECK              = Global.getVar("EVENT_DECK")
+  START_REGIONS           = Global.getTable('START_REGIONS')
+  FOUR_PLAYER_REGION_POS  = Global.getTable('FOUR_PLAYER_REGION_POS')
+  FOUR_PLAYER_START_POS   = Global.getTable('FOUR_PLAYER_START_POS')
+  SETTLEMENT_BAG          = Global.getTable('SETTLEMENT_BAG')
+  SETTLER_BAG             = Global.getTable('SETTLER_BAG')
+  MOOD_BAG                = Global.getVar('MOOD_BAG')
+
+  mapZone                 = getObjectFromGUID(MAP_ZONE2)
+  regionDeck              = getObjectFromGUID(REGION_DECK)
+  civDeck                 = getObjectFromGUID(CIV_DECK)
+  actionDeck              = getObjectFromGUID(ACTION_DECK)
+  objectiveDeck           = getObjectFromGUID(OBJECTIVE_DECK)
+  eventDeck               = getObjectFromGUID(EVENT_DECK)
+  wonderDeck              = getObjectFromGUID(WONDER_DECK)
+  moodBag                 = getObjectFromGUID(MOOD_BAG)
+  startRegions            = {}
+  fourPlayerRegionsPos    = {}
+  fourPlayerStartPos      = {}
+  settlementBag           = {}
+  settlerBag              = {}
+
+  Colors = {"Red","Yellow","Blue","Green"}
+
+  for _, guid in ipairs(SETTLEMENT_BAG) do
+    local bag = getObjectFromGUID(guid)
+    table.insert(settlementBag, bag)
+  end
+
+  for _, guid in ipairs(SETTLER_BAG) do
+    local bag = getObjectFromGUID(guid)
+    table.insert(settlerBag, bag)
+  end
+
+  for _, guid in ipairs(START_REGIONS) do
+    local region = getObjectFromGUID(guid)
+    table.insert(startRegions, region)
+  end
+
+  for _, pos in ipairs(FOUR_PLAYER_REGION_POS) do
+    table.insert(fourPlayerRegionsPos, pos)
+  end
+
+  for _, pos in ipairs(FOUR_PLAYER_START_POS) do
+    table.insert(fourPlayerStartPos, pos)
+  end
+
+end
+
+
+
+function on_click(obj, color, alt_click)
+-- shuffle setupRegions
+regionDeck.shuffle()
+civDeck.shuffle()
+actionDeck.shuffle()
+objectiveDeck.shuffle()
+eventDeck.shuffle()
+wonderDeck.shuffle()
+--check which map is used
+getMap()
+--get region tile and place it loop
+setupRegions()
+--get start regions and place it loop
+setupPlayerStart()
+--setup player pieces
+setupPlayerPieces()
+-- make map not interactable
+map.interactable = false
+-- give out Civilizations
+DealCivCards(3)
+-- give out Action and Objective Cards
+DealActionCards(1)
+DealObjectiveCards(1)
+-- now go away button!
+destroyObject(self)
+end
+
+
+function DealActionCards(cardnum)
+actionDeck.deal(cardnum)
+end
+
+function DealObjectiveCards(cardnum)
+objectiveDeck.deal(cardnum)
+end
+
+function DealCivCards(cardnum)
+civDeck.deal(cardnum)
+end
+
+function getMap()
+  for i, maps in ipairs(mapZone.getObjects()) do
+    if maps.hasTag('map') then
+      map = maps
+    end
+  end
+end
+
+function setupRegions()
+  for i, snap in ipairs(map.getSnapPoints()) do
+    if snap.tags[1] == 'region' then
+     regionDeck.takeObject({
+         position          = map.positionToWorld(snap.position),
+         rotation          = snap.rotation,
+         callback_function = function(spawnedObject)
+         spawnedObject.setLock(true)
+         end,
+  --     params            = -- Table,
+         smooth            = false,
+  --     flip              = -- bool,
+  --     guid              = -- string,
+  --     index             = -- int,
+  --     top               = -- bool [true],
+     })
+    end
+  end
+end
+
+function setupPlayerStart()
+  for i, snap in ipairs(map.getSnapPoints()) do
+    if snap.tags[1] == 'region1' then
+      startRegions[1].setPosition(map.positionToWorld(snap.position))
+      startRegions[1].setRotation(snap.rotation)
+      Wait.frames(function()
+        startRegions[1].setLock(true)
+      end, 60)
+
+    elseif snap.tags[1] == 'region2' then
+      startRegions[2].setPosition(map.positionToWorld(snap.position))
+      startRegions[2].setRotation(snap.rotation)
+      Wait.frames(function()
+        startRegions[2].setLock(true)
+      end, 60)
+
+    elseif snap.tags[1] == 'region3' then
+      startRegions[3].setPosition(map.positionToWorld(snap.position))
+      startRegions[3].setRotation(snap.rotation)
+      Wait.frames(function()
+        startRegions[3].setLock(true)
+      end, 60)
+
+    elseif snap.tags[1] == 'region4' then
+      startRegions[4].setPosition(map.positionToWorld(snap.position))
+      startRegions[4].setRotation(snap.rotation)
+      Wait.frames(function()
+        startRegions[4].setLock(true)
+      end, 60)
+    end
+  end
+end
+
+function setupPlayerPieces()
+  local snapPos = {}
+  local snapRot = {}
+  local seatedPlayers = {}
+  local pieceOffset = 0.5
+  -- gets snaps by tag 'start' and puts each pos and rot in to a table in order of 1,2,3,4
+  for _, snap in ipairs(map.getSnapPoints()) do
+    if snap.tags[1] == 'start1' then
+      snapPos[1] = map.positionToWorld(snap.position)
+      snapRot[1] = snap.rotation
+    elseif snap.tags[1] == 'start2' then
+      snapPos[2] = map.positionToWorld(snap.position)
+      snapRot[2] = snap.rotation
+    elseif snap.tags[1] == 'start3' then
+      snapPos[3] = map.positionToWorld(snap.position)
+      snapRot[3] = snap.rotation
+    elseif snap.tags[1] == 'start4' then
+      snapPos[4] = map.positionToWorld(snap.position)
+      snapRot[4] = snap.rotation
+    end
+  end
+
+  for _, player in ipairs(getSeatedPlayers()) do
+    print(player)
+    if player == "Red" then
+      table.insert(seatedPlayers,player)
+    end
+  end
+
+  for _, player in ipairs(getSeatedPlayers()) do
+    if player == "Yellow" then
+      table.insert(seatedPlayers,player)
+    end
+  end
+
+  for _, player in ipairs(getSeatedPlayers()) do
+    if player == "Blue" then
+      table.insert(seatedPlayers,player)
+    end
+  end
+
+  for _, player in ipairs(getSeatedPlayers()) do
+    if player == "Green" then
+      table.insert(seatedPlayers,player)
+    end
+  end
+
+  for i, player in ipairs(seatedPlayers) do
+    if     player == "Red" then
+      settlementBag[1].takeObject({
+        position          = snapPos[i],
+        rotation          = snapRot[i],
+        callback_function = function(drawnObject)
+          pos_target = drawnObject.getTransformRight()
+          pos_current = drawnObject.getPosition()
+          pos = {
+            x = pos_current.x + pos_target.x * pieceOffset,
+            y = pos_current.y + pos_target.y * pieceOffset,
+            z = pos_current.z + pos_target.z * pieceOffset,
+          }
+          drawnObject.setPosition(pos)
+          Wait.frames(function() drawnObject.SetLock(true) end, 20)
+        end,})
+      settlerBag[1].takeObject({
+        position          = snapPos[i],
+        rotation          = snapRot[i],
+        callback_function = function(drawnObject)
+          pos_target = drawnObject.getTransformRight()
+          pos_current = drawnObject.getPosition()
+          pos = {
+            x = pos_current.x + pos_target.x * -pieceOffset,
+            y = pos_current.y + pos_target.y * -pieceOffset,
+            z = pos_current.z + pos_target.z * -pieceOffset,
+          }
+          drawnObject.setPosition(pos)
+        end,})
+      Wait.frames(function()
+        moodBag.takeObject({
+         position          = snapPos[i],
+         rotation          = snapRot[i],
+         callback_function = function(drawnObject)
+            pos_target = drawnObject.getTransformForward()
+            pos_current = drawnObject.getPosition()
+            pos = {
+              x = pos_current.x + pos_target.x * 1,
+              y = pos_current.y + pos_target.y * 1,
+              z = pos_current.z + pos_target.z * 1,
+            }
+            drawnObject.setPositionSmooth(pos, false, true)
+            Wait.frames(function() drawnObject.flip() end,20)
+          end,})
+        end,80)
+    elseif player == "Yellow" then
+      settlementBag[2].takeObject({
+        position          = snapPos[i],
+        rotation          = snapRot[i],
+        callback_function = function(drawnObject)
+          pos_target = drawnObject.getTransformRight()
+          pos_current = drawnObject.getPosition()
+          pos = {
+            x = pos_current.x + pos_target.x * pieceOffset,
+            y = pos_current.y + pos_target.y * pieceOffset,
+            z = pos_current.z + pos_target.z * pieceOffset,
+          }
+          drawnObject.setPosition(pos)
+          Wait.frames(function() drawnObject.SetLock(true) end, 20)
+        end,})
+      settlerBag[2].takeObject({
+          position          = snapPos[i],
+          rotation          = snapRot[i],
+          callback_function = function(drawnObject)
+            pos_target = drawnObject.getTransformRight()
+            pos_current = drawnObject.getPosition()
+            pos = {
+              x = pos_current.x + pos_target.x * -pieceOffset,
+              y = pos_current.y + pos_target.y * -pieceOffset,
+              z = pos_current.z + pos_target.z * -pieceOffset,
+            }
+            drawnObject.setPosition(pos)
+          end,})
+      Wait.frames(function()
+        moodBag.takeObject({
+                  position          = snapPos[i],
+                  rotation          = snapRot[i],
+                  callback_function = function(drawnObject)
+                    pos_target = drawnObject.getTransformForward()
+                    pos_current = drawnObject.getPosition()
+                    pos = {
+                      x = pos_current.x + pos_target.x * 1,
+                      y = pos_current.y + pos_target.y * 1,
+                      z = pos_current.z + pos_target.z * 1,
+                    }
+                    drawnObject.setPositionSmooth(pos, false, true)
+                    Wait.frames(function() drawnObject.flip() end,20)
+                  end,})
+                end,80)
+    elseif player == "Blue" then
+      settlementBag[3].takeObject({
+        position          = snapPos[i],
+        rotation          = snapRot[i],
+        callback_function = function(drawnObject)
+          pos_target = drawnObject.getTransformRight()
+          pos_current = drawnObject.getPosition()
+          pos = {
+            x = pos_current.x + pos_target.x * pieceOffset,
+            y = pos_current.y + pos_target.y * pieceOffset,
+            z = pos_current.z + pos_target.z * pieceOffset,
+          }
+          drawnObject.setPosition(pos)
+          Wait.frames(function() drawnObject.SetLock(true) end, 20)
+        end,})
+      settlerBag[3].takeObject({
+          position          = snapPos[i],
+          rotation          = snapRot[i],
+          callback_function = function(drawnObject)
+            pos_target = drawnObject.getTransformRight()
+            pos_current = drawnObject.getPosition()
+            pos = {
+              x = pos_current.x + pos_target.x * -pieceOffset,
+              y = pos_current.y + pos_target.y * -pieceOffset,
+              z = pos_current.z + pos_target.z * -pieceOffset,
+            }
+            drawnObject.setPosition(pos)
+          end,})
+      Wait.frames(function()
+        moodBag.takeObject({
+                  position          = snapPos[i],
+                  rotation          = snapRot[i],
+                  callback_function = function(drawnObject)
+                    pos_target = drawnObject.getTransformForward()
+                    pos_current = drawnObject.getPosition()
+                    pos = {
+                      x = pos_current.x + pos_target.x * 1,
+                      y = pos_current.y + pos_target.y * 1,
+                      z = pos_current.z + pos_target.z * 1,
+                    }
+                    drawnObject.setPositionSmooth(pos, false, true)
+                    Wait.frames(function() drawnObject.flip() end,20)
+                  end,})
+                end,80)
+    elseif player == "Green" then
+      settlementBag[4].takeObject({
+        position          = snapPos[i],
+        rotation          = snapRot[i],
+        callback_function = function(drawnObject)
+          pos_target = drawnObject.getTransformRight()
+          pos_current = drawnObject.getPosition()
+          pos = {
+            x = pos_current.x + pos_target.x * pieceOffset,
+            y = pos_current.y + pos_target.y * pieceOffset,
+            z = pos_current.z + pos_target.z * pieceOffset,
+          }
+          drawnObject.setPosition(pos)
+          Wait.frames(function() drawnObject.SetLock(true) end, 20)
+        end,})
+      settlerBag[4].takeObject({
+          position          = snapPos[i],
+          rotation          = snapRot[i],
+          callback_function = function(drawnObject)
+            pos_target = drawnObject.getTransformRight()
+            pos_current = drawnObject.getPosition()
+            pos = {
+              x = pos_current.x + pos_target.x * -pieceOffset,
+              y = pos_current.y + pos_target.y * -pieceOffset,
+              z = pos_current.z + pos_target.z * -pieceOffset,
+            }
+            drawnObject.setPosition(pos)
+          end,})
+      Wait.frames(function()
+        moodBag.takeObject({
+                  position          = snapPos[i],
+                  rotation          = snapRot[i],
+                  callback_function = function(drawnObject)
+                    pos_target = drawnObject.getTransformForward()
+                    pos_current = drawnObject.getPosition()
+                    pos = {
+                      x = pos_current.x + pos_target.x * 1,
+                      y = pos_current.y + pos_target.y * 1,
+                      z = pos_current.z + pos_target.z * 1,
+                    }
+                    drawnObject.setPositionSmooth(pos, false, true)
+                    Wait.frames(function() drawnObject.flip() end,20)
+                  end,})
+                end,80)
+    end
+  end
+
+
+
+end

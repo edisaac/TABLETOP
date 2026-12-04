@@ -1,0 +1,263 @@
+
+
+
+
+function onLoad()
+  params = {
+    click_function  = "on_click",
+    function_owner  = self,
+    label           = "SCORE END GAME",
+    position        = {0, .2, 0},
+    width           = 10000,
+    height          = 1000,
+    rotation        = {0, 0, 0},
+    font_size       = 600
+  }
+  self.createButton(params)
+
+  MAP_ZONE              = Global.getVar('MAP_ZONE')
+  WONDER_SCORE_ZONES    = Global.getTable('WONDER_SCORE_ZONES')
+  OBJECTIVE_SCORE_ZONES = Global.getTable('OBJECTIVE_SCORE_ZONES')
+  ADVANCE_SCORE_ZONES   = Global.getTable('ADVANCE_SCORE_ZONES')
+  EVENTS_SCORE_ZONES    = Global.getTable('EVENTS_SCORE_ZONES')
+  CIV_SORE_ZONES        = Global.getTable('CIV_SORE_ZONES')
+
+  mapZone = getObjectFromGUID(MAP_ZONE)
+  wonderScoreZones    = {}
+  objectiveScoreZones = {}
+  advanceScoreZones   = {}
+  eventsScoreZones    = {}
+  civScoreZones       = {}
+
+  for _, guid in ipairs(WONDER_SCORE_ZONES) do
+    local zone = getObjectFromGUID(guid)
+    table.insert(wonderScoreZones, zone)
+  end
+
+  for _, guid in ipairs(OBJECTIVE_SCORE_ZONES) do
+    local zone = getObjectFromGUID(guid)
+    table.insert(objectiveScoreZones, zone)
+  end
+
+  for _, guid in ipairs(ADVANCE_SCORE_ZONES) do
+    local zone = getObjectFromGUID(guid)
+    table.insert(advanceScoreZones, zone)
+  end
+
+  for _, guid in ipairs(EVENTS_SCORE_ZONES) do
+    local zone = getObjectFromGUID(guid)
+    table.insert(eventsScoreZones, zone)
+  end
+
+  for _, guid in ipairs(CIV_SORE_ZONES) do
+    local zone = getObjectFromGUID(guid)
+    table.insert(civScoreZones, zone)
+  end
+
+  PlayerVP = {0.0,0.0,0.0,0.0}
+  Colors = {"Red","Yellow","Blue","Green"}
+
+
+end
+
+
+function on_click(obj, color, alt_click)
+  if alt_click then
+    --Do nothing
+  else
+    PlayerVP = {0.0,0.0,0.0,0.0}
+    findCities()
+    findAdvances()
+    findObjectives()
+    findWonders()
+    findEvents()
+    findCivs()
+--    self.editButton({index = 0, label = vp})
+printToAll("--------------------")
+printToAll("Red player has " .. PlayerVP[1] .. "VP")
+printToAll("Yellow player has " .. PlayerVP[2] .. "VP")
+printToAll("Blue player has " .. PlayerVP[3] .. "VP")
+printToAll("Green player has " .. PlayerVP[4] .. "VP")
+printToAll("--------------------")
+  end
+
+end
+
+function findCities()
+
+  for i, _ in ipairs(PlayerVP) do
+    for _, building in ipairs(mapZone.getObjects()) do
+      if building.hasTag(Colors[i]) then
+        PlayerVP[i] = PlayerVP[i] + 1
+      end
+    end
+  end
+
+--[[
+  citiesFound = zone_map.getObjects()
+
+  for _, building in ipairs(citiesFound) do
+    if building.hasTag(playercolor) then
+      vp = vp + 1
+    end
+
+  end
+--]]
+
+end
+
+function findAdvances()
+
+-- Find score Player Boards cubes
+  for i, _ in ipairs(PlayerVP) do
+    for _, cube in ipairs(advanceScoreZones[i].getObjects()) do
+      if cube.hasTag(Colors[i]) then
+        PlayerVP[i] = PlayerVP[i] + 0.5
+      end
+    end
+  end
+
+-- Find and score Civilizations cubes
+for i, _ in ipairs(PlayerVP) do
+  for _, cube in ipairs(civScoreZones[i].getObjects()) do
+    if cube.type == "Block" and cube.hasTag(Colors[i]) then
+      PlayerVP[i] = PlayerVP[i] + 0.5
+    end
+  end
+end
+
+
+end
+
+function findObjectives()
+  for i, _ in ipairs(PlayerVP) do
+    for _, cards in ipairs(objectiveScoreZones[i].getObjects()) do
+      if cards.type == "Card" then
+        PlayerVP[i] = PlayerVP[i] + 2
+      elseif cards.type == "Deck" then
+        PlayerVP[i] = PlayerVP[i] + (2 * #cards.getObjects())
+      end
+    end
+  end
+
+--[[
+  for i, cards in ipairs(zone_redobj.getObjects()) do
+    if cards.type == "Card" then
+      vp = vp + 2
+    elseif cards.type == "Deck" then
+      vp = vp + (2 * #cards.getObjects())
+    end
+  end
+]]
+end
+
+function findWonders()
+  for i, _ in ipairs(PlayerVP) do
+    for _, cards in ipairs(wonderScoreZones[i].getObjects()) do
+      if cards.type == "Card" then
+        PlayerVP[i] = PlayerVP[i] + 5
+      elseif cards.type == "Deck" then
+        printToAll(Colors[i].." Player, do not place wonders in decks. Split them up and rescore.")
+        --PlayerVP[i] = PlayerVP[i] + (5 * #cards.getObjects())
+      elseif cards.type == "Block" and not cards.hasTag("Gold") then
+         PlayerVP[i] = PlayerVP[i] - 2
+      end
+    end
+    for j, zones in ipairs(wonderScoreZones) do
+      for _, blocks in ipairs(wonderScoreZones[j].getObjects()) do
+        if blocks.hasTag(Colors[i]) then
+            PlayerVP[i] = PlayerVP[i] + 2
+        end
+        if blocks.hasTag("Gold") and j == i then
+          PlayerVP[i] = PlayerVP[i] + 1
+        end
+      end
+    end
+
+  end
+--[[
+  for i, cards in ipairs(zone_redwonder.getObjects()) do
+    if cards.type == "Card" then
+      vp = vp + 5
+    elseif cards.type == "Deck" then
+      vp = vp + (5 * #cards.getObjects())
+    elseif cards.type == "Block" then
+      vp = vp - 3
+    end
+  end
+]]
+end
+
+function findEvents()
+  for i, _ in ipairs(PlayerVP) do
+    for _, object in ipairs(eventsScoreZones[i].getObjects()) do
+      if object.type == "Block" then
+        PlayerVP[i] = PlayerVP[i] + 1
+      elseif object.hasTag(Colors[i]) then
+        PlayerVP[i] = PlayerVP[i] + 2
+      elseif object.hasTag("Gold") then
+        --Why did you Destroy your Wonder!? Did you think it would be worth 2VP WRONG!
+        PlayerVP[i] = PlayerVP[i] - 1
+      elseif object.hasTag("Token") then
+        PlayerVP[i] = PlayerVP[i] + 0.5
+      elseif object.type == "Card" then
+        PlayerVP[i] = PlayerVP[i] + 2
+      elseif object.type == "Deck" then
+        PlayerVP[i] = PlayerVP[i] + (2 * #object.getObjects())
+      end
+    end
+  end
+end
+
+
+
+function findCivs()
+  for i, _ in ipairs(PlayerVP) do
+    for _, civcard in ipairs(civScoreZones[i].getObjects()) do
+      if civcard.hasTag("vikings") then
+        scoreVikings(i)
+      elseif civcard.hasTag("phonenicia") then
+        scorePhonenicia(i)
+      elseif civcard.hasTag("celts") then
+        scoreCelts(i)
+      elseif civcard.hasTag("aztecs") then
+        scoreAztecs(i)
+      end
+    end
+  end
+end
+
+function scoreVikings(i)
+  for _, obelisk in ipairs(civScoreZones[i].getObjects()) do
+    if obelisk.hasTag(Colors[i]) then
+      PlayerVP[i] = PlayerVP[i] + 1
+    end
+  end
+end
+
+function scorePhonenicia(i)
+  for _, port in ipairs(mapZone.getObjects()) do
+    if port.hasTag(Colors[i]) then
+      if port.hasTag("port") then
+        PlayerVP[i] = PlayerVP[i] + 0.5
+      end
+    end
+  end
+end
+
+function scoreCelts(i)
+  for _, token in ipairs(mapZone.getObjects()) do
+    if token.hasTag("culture") then
+      print("found token with culture tag")
+      PlayerVP[i] = PlayerVP[i] + 1
+    end
+  end
+end
+
+function scoreAztecs(i)
+  for _, unit in ipairs(civScoreZones[i].getObjects()) do
+    if unit.hasTag("unit") then
+      PlayerVP[i] = PlayerVP[i] + 0.5
+    end
+  end
+end
