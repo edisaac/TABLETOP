@@ -50,6 +50,9 @@ local CONFIG = {
   ACCEPT_POS   = { -0.219, 0.906 }, -- ACEPTAR (izquierda)
   CANCEL_POS   = {  0.221, 0.906 }, -- CANCELAR (derecha)
 
+  -- Cuadradito indicador del color del jugador (al costado derecho de RECURSOS)
+  COLOR_BADGE_POS = { 0.49, -0.814 },
+
   -- Colores acordes al estilo pergamino y madera de la tarjeta
   COLOR_INK         = { 0.18, 0.12, 0.07 },
   COLOR_POSITIVE    = { 0.08, 0.45, 0.18 }, -- Verde oscuro sobre pergamino
@@ -94,6 +97,17 @@ local MAX_LIMITS = {
   Cultura   = 99,
 }
 
+-- Valores iniciales al comenzar la partida
+local INITIAL_VALUES = {
+  Comida    = 2,
+  Madera    = 0,
+  Roca      = 0,
+  Oro       = 0,
+  Ideas     = 0,
+  Felicidad = 0,
+  Cultura   = 0,
+}
+
 -- =============================================================================
 -- ESTADO INTERNO
 -- =============================================================================
@@ -102,13 +116,14 @@ local current    = {}
 local pending    = {}
 
 for _, res in ipairs(RESOURCES) do
-  current[res] = 0
+  current[res] = INITIAL_VALUES[res] or 0
   pending[res] = 0
 end
 
 local btnIndex = {
-  value = {},
-  delta = {},
+  colorBadge = nil,
+  value      = {},
+  delta      = {},
 }
 
 -- =============================================================================
@@ -137,6 +152,17 @@ end
 -- =============================================================================
 
 local function refreshUI()
+  if btnIndex.colorBadge ~= nil then
+    local badgeColor = ownerColor and stringColorToRGB(ownerColor) or { 0.5, 0.5, 0.5 }
+    self.editButton({
+      index       = btnIndex.colorBadge,
+      color       = badgeColor,
+      hover_color = badgeColor,
+      press_color = badgeColor,
+      tooltip     = "Jugador: " .. getDisplayPlayerName(),
+    })
+  end
+
   for _, res in ipairs(RESOURCES) do
     if btnIndex.value[res] ~= nil then
       self.editButton({
@@ -184,6 +210,22 @@ local function buildUI()
     nextIdx = nextIdx + 1
     return assigned
   end
+
+  -- Cuadradito de color del jugador al costado de "RECURSOS"
+  local badgeColor = ownerColor and stringColorToRGB(ownerColor) or { 0.5, 0.5, 0.5 }
+  btnIndex.colorBadge = addBtn({
+    click_function = "noop",
+    function_owner = self,
+    label          = "",
+    tooltip        = "Jugador: " .. getDisplayPlayerName(),
+    position       = { CONFIG.COLOR_BADGE_POS[1], btnY, CONFIG.COLOR_BADGE_POS[2] },
+    scale          = CONFIG.BTN_SCALE,
+    width          = 80,
+    height         = 80,
+    color          = badgeColor,
+    hover_color    = badgeColor,
+    press_color    = badgeColor,
+  })
 
   -- 7 filas de recursos alineadas con la tabla de la imagen
   for i, res in ipairs(RESOURCES) do
@@ -319,44 +361,43 @@ end
 function onApply()
   ownerColor = detectOwnerColor()
 
-  local changes = {}
-  local totals  = {}
+  local hasChanges = false
+  local lines      = { "━━ " .. getDisplayPlayerName() .. " ━━" }
 
   for _, res in ipairs(RESOURCES) do
-    local delta  = pending[res]
-    local maxCap = MAX_LIMITS[res] or 7
+    local delta     = pending[res]
+    local maxCap    = MAX_LIMITS[res] or 7
+    local realDelta = 0
 
     if delta ~= 0 then
-      local oldVal    = current[res]
-      local newVal    = math.max(0, math.min(maxCap, oldVal + delta))
-      local realDelta = newVal - oldVal
+      local oldVal = current[res]
+      local newVal = math.max(0, math.min(maxCap, oldVal + delta))
+      realDelta    = newVal - oldVal
 
       current[res] = newVal
       pending[res] = 0
 
       if realDelta ~= 0 then
-        local signStr = (realDelta > 0) and ("+" .. realDelta) or tostring(realDelta)
-        table.insert(changes, string.format("%s %s (%d)", res, signStr, newVal))
+        hasChanges = true
       end
     end
 
-    table.insert(totals, string.format("%s:%d", SHORT_NAMES[res], current[res]))
+    if realDelta ~= 0 then
+      local signStr = (realDelta > 0) and ("+" .. realDelta) or tostring(realDelta)
+      table.insert(lines, string.format("%s:\t%d  (%s)", res, current[res], signStr))
+    else
+      table.insert(lines, string.format("%s:\t%d", res, current[res]))
+    end
   end
 
   refreshUI()
 
-  if #changes == 0 then
+  if not hasChanges then
     return
   end
 
   local tint = ownerColor and stringColorToRGB(ownerColor) or { 1, 1, 1 }
-  local msg  = string.format(
-    "[%s] %s  |  Total: %s",
-    getDisplayPlayerName(),
-    table.concat(changes, ", "),
-    table.concat(totals, " ")
-  )
-  printToAll(msg, tint)
+  printToAll(table.concat(lines, "\n"), tint)
 end
 
 -- =============================================================================
@@ -387,9 +428,9 @@ function onLoad(saved_data)
     refreshUI()
   end)
 
-  self.addContextMenuItem("Reiniciar a 0", function()
+  self.addContextMenuItem("Reiniciar", function()
     for _, res in ipairs(RESOURCES) do
-      current[res] = 0
+      current[res] = INITIAL_VALUES[res] or 0
       pending[res] = 0
     end
     refreshUI()
