@@ -63,9 +63,9 @@ local CONFIG = {
   MENU_BTN_WIDTH  = 1150,
   MENU_BTN_HEIGHT =  122,
 
-  -- Botón del jugador "Iniciar acciones" (al costado izquierdo del botón 1)
-  COLOR_BADGE_POS  = { -0.563, -0.893 },
-  COLOR_BADGE_SIZE = { 145, 110 },
+  -- Marcador de color del jugador (abajo al medio)
+  COLOR_BADGE_POS  = { 0.000, 0.873 },
+  COLOR_BADGE_SIZE = { 180, 70 },
 
   -- Colores acordes al estilo pergamino y madera de la tarjeta
   COLOR_INK          = { 0.18, 0.12, 0.07 },
@@ -187,18 +187,18 @@ local function detectOwnerColor()
 end
 
 local function getDisplayPlayerName()
-  if not ownerColor then return "Sin color" end
-  if Player[ownerColor] and Player[ownerColor].seated then
-    return Player[ownerColor].steam_name .. " (" .. ownerColor .. ")"
+  if ownerColor and Player[ownerColor] and Player[ownerColor].seated and Player[ownerColor].steam_name ~= "" then
+    return Player[ownerColor].steam_name
   end
-  return ownerColor
+  return ""
 end
 
-local function getBadgeFontColor()
-  if ownerColor == "Yellow" or ownerColor == "White" then
-    return { 0.12, 0.08, 0.05 }
+local function getBadgeTooltip()
+  local name = getDisplayPlayerName()
+  if name ~= "" then
+    return "Jugador: " .. name
   end
-  return { 0.98, 0.95, 0.90 }
+  return "Jugador: " .. (ownerColor or "Sin color")
 end
 
 -- =============================================================================
@@ -213,8 +213,7 @@ local function refreshUI()
       color       = badgeColor,
       hover_color = badgeColor,
       press_color = badgeColor,
-      font_color  = getBadgeFontColor(),
-      tooltip     = "Iniciar acciones (" .. getDisplayPlayerName() .. ")",
+      tooltip     = getBadgeTooltip(),
     })
   end
 
@@ -270,19 +269,17 @@ local function buildUI()
     return assigned
   end
 
-  -- Botón del jugador "Iniciar acciones" (al costado izquierdo del botón 1)
+  -- Marcador de color del jugador (abajo al medio)
   local badgeColor = ownerColor and stringColorToRGB(ownerColor) or { 0.5, 0.5, 0.5 }
   btnIndex.colorBadge = addBtn({
-    click_function = "onStartActions",
+    click_function = "noop",
     function_owner = self,
-    label          = "Iniciar\nacciones",
-    tooltip        = "Iniciar acciones (" .. getDisplayPlayerName() .. ")",
+    label          = "",
+    tooltip        = getBadgeTooltip(),
     position       = { CONFIG.COLOR_BADGE_POS[1], btnY, CONFIG.COLOR_BADGE_POS[2] },
     scale          = CONFIG.BTN_SCALE,
     width          = CONFIG.COLOR_BADGE_SIZE[1],
     height         = CONFIG.COLOR_BADGE_SIZE[2],
-    font_size      = 30,
-    font_color     = getBadgeFontColor(),
     color          = badgeColor,
     hover_color    = badgeColor,
     press_color    = badgeColor,
@@ -488,6 +485,14 @@ function getResourceSummary()
   return formatFullSummary()
 end
 
+function resetTurnActions()
+  ownerColor       = detectOwnerColor()
+  usedActions      = {}
+  extraCount       = 0
+  activeActionSlot = nil
+  buildUI()
+end
+
 local function pushGlobalLog(text)
   if Global and Global.call then
     pcall(function()
@@ -537,24 +542,17 @@ function onApply(actionLabel)
     body = body .. " | " .. table.concat(changes, ", ") .. string.format(" | Total: %d", getMainTotal())
   end
 
-  local tint = ownerColor and stringColorToRGB(ownerColor) or { 1, 1, 1 }
-  printToAll("[" .. getDisplayPlayerName() .. "] " .. body, tint)
+  local name    = getDisplayPlayerName()
+  local chatMsg = (name ~= "") and ("[" .. name .. "] " .. body) or body
+  local tint    = ownerColor and stringColorToRGB(ownerColor) or { 1, 1, 1 }
+  printToAll(chatMsg, tint)
   pushGlobalLog(body)
-end
-
-function onStartActions()
-  ownerColor       = detectOwnerColor()
-  usedActions      = {}
-  extraCount       = 0
-  activeActionSlot = nil
-  buildUI()
 end
 
 for i, act in ipairs(CONFIG.ACTION_BUTTONS) do
   _G["onAction_" .. i] = function()
     if act.trackUsed and usedActions[i] ~= nil then
-      -- Si ya estaba usada, desmarcarla y avisar en el chat
-      ownerColor = detectOwnerColor()
+      -- Si ya estaba usada, desmarcarla, aplicar cambios pendientes y avisar
       local removed = usedActions[i]
       usedActions[i] = nil
       if activeActionSlot == i then
@@ -562,10 +560,7 @@ for i, act in ipairs(CONFIG.ACTION_BUTTONS) do
       end
       buildUI()
 
-      local body = "Se quitó " .. act.label .. ": " .. removed
-      local tint = ownerColor and stringColorToRGB(ownerColor) or { 1, 1, 1 }
-      printToAll("[" .. getDisplayPlayerName() .. "] " .. body, tint)
-      pushGlobalLog(body)
+      onApply("Se quitó " .. act.label .. ": " .. removed)
       return
     end
 

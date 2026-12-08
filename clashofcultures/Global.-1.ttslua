@@ -30,25 +30,30 @@ local function escapeRichText(str)
 end
 
 local function getLogPlayerName(player)
-  if not player then return "Jugador" end
-  local color = player.color or "White"
-  if player.seated and player.steam_name and player.steam_name ~= "" then
-    return player.steam_name .. " (" .. color .. ")"
+  if player and player.seated and player.steam_name and player.steam_name ~= "" then
+    return player.steam_name
   end
-  return color
+  return ""
 end
 
-local function findResourceSummaryByColor(color)
+local function findResourceCardByColor(color)
   if not color then return nil end
   for _, obj in ipairs(getAllObjects()) do
     if obj.hasTag(color) and obj.getVar("IS_RESOURCE_CARD") == true then
-      local ok, summary = pcall(function()
-        return obj.call("getResourceSummary")
-      end)
-      if ok and type(summary) == "string" and summary ~= "" then
-        return summary
-      end
+      return obj
     end
+  end
+  return nil
+end
+
+local function findResourceSummaryByColor(color)
+  local card = findResourceCardByColor(color)
+  if not card then return nil end
+  local ok, summary = pcall(function()
+    return card.call("getResourceSummary")
+  end)
+  if ok and type(summary) == "string" and summary ~= "" then
+    return summary
   end
   return nil
 end
@@ -83,15 +88,30 @@ local function refreshLogPanel()
   -- Turnos más recientes arriba; acciones dentro de cada turno de arriba hacia abajo
   for i = #turnBlocks, 1, -1 do
     local block = turnBlocks[i]
-    if activeLogFilter == "All" or block.color == activeLogFilter then
-      count = count + 1
-      local hex = LOG_HEX_COLORS[block.color] or "#EFE4CF"
-      table.insert(out, string.format("<color=%s><b>%s</b></color>", hex, escapeRichText(block.header)))
+    local matchingLines = {}
 
-      if type(block.lines) == "table" then
-        for _, line in ipairs(block.lines) do
-          table.insert(out, string.format("<color=%s>%s</color>", hex, escapeRichText(line)))
+    if type(block.lines) == "table" then
+      for _, entry in ipairs(block.lines) do
+        local lineText  = type(entry) == "table" and entry.text  or tostring(entry)
+        local lineColor = type(entry) == "table" and entry.color or block.color
+        if activeLogFilter == "All" or lineColor == activeLogFilter then
+          table.insert(matchingLines, { text = lineText, color = lineColor })
         end
+      end
+    end
+
+    local showBlock = (activeLogFilter == "All")
+      or (block.color == activeLogFilter)
+      or (#matchingLines > 0)
+
+    if showBlock then
+      count = count + 1
+      local blockHex = LOG_HEX_COLORS[block.color] or "#EFE4CF"
+      table.insert(out, string.format("<color=%s><b>%s</b></color>", blockHex, escapeRichText(block.header)))
+
+      for _, line in ipairs(matchingLines) do
+        local hex = LOG_HEX_COLORS[line.color] or "#EFE4CF"
+        table.insert(out, string.format("<color=%s>%s</color>", hex, escapeRichText(line.text)))
       end
 
       table.insert(out, "")
@@ -108,21 +128,31 @@ local function refreshLogPanel()
   refreshLogFilterButtons()
 end
 
-local function openTurnBlock(color, playerName, withStartSummary)
-  turnCounter = turnCounter + 1
+local function openTurnBlock(color, playerName, isTurnChange)
+  local name = (type(playerName) == "string" and playerName ~= "") and playerName or ""
+  local header
+  if isTurnChange then
+    turnCounter = turnCounter + 1
+    header = (name ~= "")
+      and string.format("━━ Turno %d · %s ━━", turnCounter, name)
+      or  string.format("━━ Turno %d ━━", turnCounter)
+  else
+    header = (name ~= "") and string.format("━━ %s ━━", name) or "━━ Acciones ━━"
+  end
+
   local block = {
-    turn   = turnCounter,
+    turn   = isTurnChange and turnCounter or nil,
     color  = color or "White",
-    player = playerName or (color or "Jugador"),
-    header = string.format("━━ Turno %d · %s ━━", turnCounter, playerName or (color or "Jugador")),
+    player = name,
+    header = header,
     lines  = {},
-    closed = false,
   }
 
-  if withStartSummary then
-    local summary = findResourceSummaryByColor(color)
+  local summary = nil
+  if isTurnChange then
+    summary = findResourceSummaryByColor(color)
     if summary then
-      table.insert(block.lines, "  ▶ Inicio: " .. summary)
+      table.insert(block.lines, { text = "  ▶ " .. summary, color = block.color })
     end
   end
 
@@ -131,49 +161,48 @@ local function openTurnBlock(color, playerName, withStartSummary)
     table.remove(turnBlocks, 1)
   end
 
-  return block
+  return block, summary
 end
 
 function onPlayerTurn(player, previous_player)
-  -- Al terminar el turno del jugador anterior
-  if previous_player and LOG_HEX_COLORS[previous_player.color] then
-    local prevColor   = previous_player.color
-    local prevSummary = findResourceSummaryByColor(prevColor)
-    local endLine     = prevSummary and ("  ■ Fin de turno: " .. prevSummary) or "  ■ Fin de turno"
-
-    local targetBlock = nil
-    for i = #turnBlocks, 1, -1 do
-      if turnBlocks[i].color == prevColor and not turnBlocks[i].closed then
-        targetBlock = turnBlocks[i]
-        break
-      end
-    end
-
-    if targetBlock then
-      table.insert(targetBlock.lines, endLine)
-      targetBlock.closed = true
-    end
-  end
-
-  -- Antes de iniciar el turno del nuevo jugador
+  -- Solo contar y abrir turno cuando hay cambio de turno
   if player and LOG_HEX_COLORS[player.color] then
-    openTurnBlock(player.color, getLogPlayerName(player), true)
-  end
+    -- Reiniciar acciones usadas de la tarjeta del jugador que inicia turno
+    local card = findResourceCardByColor(player.color)
+    if card then
+      pcall(function() card.call("resetTurnActions") end)
+    end
 
-  refreshLogPanel()
+    local block, summary = openTurnBlock(player.color, getLogPlayerName(player), true)
+    refreshLogPanel()
+
+    local tint = stringColorToRGB(player.color) or { 1, 1, 1 }
+    if summary then
+      printToAll(block.header .. "\n" .. summary, tint)
+    else
+      printToAll(block.header, tint)
+    end
+  end
 end
 
 function addActionLog(params)
   if type(params) ~= "table" or type(params.text) ~= "string" then return end
 
-  local color = params.color or "White"
-  local block = turnBlocks[#turnBlocks]
+  local color  = params.color or "White"
+  local player = (type(params.player) == "string") and params.player or ""
+  local block  = turnBlocks[#turnBlocks]
 
-  if not block or block.color ~= color or block.closed then
-    block = openTurnBlock(color, params.player or color, false)
+  if not block then
+    block = openTurnBlock(color, player, false)
   end
 
-  table.insert(block.lines, "  • " .. params.text)
+  if block.color == color then
+    table.insert(block.lines, { text = "  • " .. params.text, color = color })
+  else
+    local prefix = (player ~= "") and ("    ↳ [" .. player .. "] ") or "    ↳ "
+    table.insert(block.lines, { text = prefix .. params.text, color = color })
+  end
+
   refreshLogPanel()
 end
 

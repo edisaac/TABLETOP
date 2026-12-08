@@ -23,7 +23,7 @@
 <Panel
   id="logPanel"
   active="false"
-  width="470"
+  width="640"
   height="520"
   rectAlignment="MiddleRight"
   offsetXY="-86 0"
