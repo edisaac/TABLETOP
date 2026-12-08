@@ -24,7 +24,7 @@
 -- CONFIGURACIÓN CALIBRADA A LA IMAGEN (756 x 1024 px)
 -- =============================================================================
 local CONFIG = {
-  VALID_COLORS = { "Red", "Yellow", "Blue", "Green", "White" },
+  VALID_COLORS = { "Red", "Yellow", "Blue", "Green" },
 
   -- Altura local mínima sobre el Custom Tile (se ajusta sola si el tile es más grueso)
   BTN_Y        = 0.25,
@@ -482,6 +482,19 @@ local function formatFullSummary()
     .. table.concat(extraParts, " | ")
 end
 
+local function pushGlobalLog(text, isTurnStart)
+  if Global and Global.call then
+    pcall(function()
+      Global.call("addActionLog", {
+        color       = ownerColor or "White",
+        player      = getDisplayPlayerName(),
+        text        = text,
+        isTurnStart = isTurnStart == true,
+      })
+    end)
+  end
+end
+
 function onApply(actionLabel)
   ownerColor = detectOwnerColor()
 
@@ -522,6 +535,7 @@ function onApply(actionLabel)
 
   local tint = ownerColor and stringColorToRGB(ownerColor) or { 1, 1, 1 }
   printToAll(msg, tint)
+  pushGlobalLog(msg, false)
 end
 
 function onStartActions()
@@ -531,8 +545,10 @@ function onStartActions()
   activeActionSlot = nil
   buildUI()
 
+  local msg  = "━━ " .. getDisplayPlayerName() .. " — Inicia acciones ━━\n" .. formatFullSummary()
   local tint = ownerColor and stringColorToRGB(ownerColor) or { 1, 1, 1 }
-  printToAll("━━ " .. getDisplayPlayerName() .. " — Inicia acciones ━━\n" .. formatFullSummary(), tint)
+  printToAll(msg, tint)
+  pushGlobalLog(msg, true)
 end
 
 for i, act in ipairs(CONFIG.ACTION_BUTTONS) do
@@ -547,8 +563,10 @@ for i, act in ipairs(CONFIG.ACTION_BUTTONS) do
       end
       buildUI()
 
+      local msg  = "[" .. getDisplayPlayerName() .. "] Se quitó " .. act.label .. ": " .. removed
       local tint = ownerColor and stringColorToRGB(ownerColor) or { 1, 1, 1 }
-      printToAll("[" .. getDisplayPlayerName() .. "] Se quitó " .. act.label .. ": " .. removed, tint)
+      printToAll(msg, tint)
+      pushGlobalLog(msg, false)
       return
     end
 

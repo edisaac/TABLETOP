@@ -7,8 +7,131 @@
 
 --[[ Lua code. See documentation: http://berserk-games.com/knowledgebase/scripting/ --]]
 
+--[[ ===========================================================================
+  PANEL DE LOGS DE ACCIONES (UI XML COLAPSABLE)
+=========================================================================== ]]
+local LOG_MAX_ENTRIES = 150
+local LOG_FILTERS     = { "All", "Red", "Blue", "Yellow", "Green" }
+local LOG_HEX_COLORS  = {
+  Red    = "#FF8A80",
+  Blue   = "#82B1FF",
+  Yellow = "#FFE57F",
+  Green  = "#A5D6A7",
+}
+
+local actionLogs      = {}
+local logOpenPlayers  = {}
+local activeLogFilter = "All"
+
+local function escapeRichText(str)
+  if type(str) ~= "string" then return "" end
+  return str:gsub("<", "&lt;"):gsub(">", "&gt;")
+end
+
+local function refreshLogVisibility()
+  local visible = {}
+  for color, isOpen in pairs(logOpenPlayers) do
+    if isOpen then
+      table.insert(visible, color)
+    end
+  end
+
+  if #visible == 0 then
+    UI.setAttribute("logPanel", "active", "false")
+  else
+    UI.setAttribute("logPanel", "active", "true")
+    UI.setAttribute("logPanel", "visibility", table.concat(visible, "|"))
+  end
+end
+
+local function refreshLogFilterButtons()
+  for _, f in ipairs(LOG_FILTERS) do
+    local bg = (activeLogFilter == f) and "#7A542E" or "#3B2A1E"
+    UI.setAttribute("logFilter_" .. f, "color", bg)
+  end
+end
+
+local function refreshLogPanel()
+  local lines = {}
+  local count = 0
+
+  -- Mostrar los registros más recientes arriba
+  for i = #actionLogs, 1, -1 do
+    local entry = actionLogs[i]
+    if activeLogFilter == "All" or entry.color == activeLogFilter then
+      count = count + 1
+      local hex = LOG_HEX_COLORS[entry.color] or "#EFE4CF"
+      local txt = escapeRichText(entry.text)
+      if entry.isTurnStart then
+        table.insert(lines, string.format("<color=%s><b>%s</b></color>", hex, txt))
+      else
+        table.insert(lines, string.format("<color=%s>%s</color>", hex, txt))
+      end
+    end
+  end
+
+  if #lines == 0 then
+    UI.setValue("logText", "Sin registros para este filtro.")
+  else
+    UI.setValue("logText", table.concat(lines, "\n"))
+  end
+
+  UI.setValue("logTitle", string.format("HISTORIAL DE ACCIONES (%d)", count))
+  refreshLogFilterButtons()
+end
+
+function addActionLog(params)
+  if type(params) ~= "table" or type(params.text) ~= "string" then return end
+
+  table.insert(actionLogs, {
+    color       = params.color or "White",
+    player      = params.player or "",
+    text        = params.text,
+    isTurnStart = params.isTurnStart == true,
+  })
+
+  while #actionLogs > LOG_MAX_ENTRIES do
+    table.remove(actionLogs, 1)
+  end
+
+  refreshLogPanel()
+end
+
+function onToggleLogPanel(player)
+  local c = player and player.color or "White"
+  logOpenPlayers[c] = not logOpenPlayers[c]
+  refreshLogVisibility()
+  if logOpenPlayers[c] then
+    refreshLogPanel()
+  end
+end
+
+function onFilterLog(player, value)
+  if type(value) == "string" and value ~= "" then
+    activeLogFilter = value
+    refreshLogPanel()
+  end
+end
+
+function onSave()
+  return JSON.encode({
+    actionLogs = actionLogs,
+  })
+end
+
 --[[ The onLoad event is called after the game save finishes loading. --]]
-function onLoad()
+function onLoad(saved_data)
+  if saved_data and saved_data ~= "" then
+    local ok, decoded = pcall(JSON.decode, saved_data)
+    if ok and type(decoded) == "table" and type(decoded.actionLogs) == "table" then
+      actionLogs = decoded.actionLogs
+    end
+  end
+
+  Wait.frames(function()
+    refreshLogVisibility()
+    refreshLogPanel()
+  end, 3)
 end
 
 --[[ The onUpdate event is called once per frame. --]]

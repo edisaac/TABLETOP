@@ -1,1 +1,100 @@
 <!-- Xml UI. See documentation: https://api.tabletopsimulator.com/ui/introUI/ -->
+<Defaults>
+  <Button class="logFilterBtn" fontSize="12" fontStyle="Bold" textColor="#F5EAD6" color="#3B2A1E" />
+</Defaults>
+
+<!-- Botón colapsable fijo en el borde derecho -->
+<Button
+  id="logToggleBtn"
+  onClick="onToggleLogPanel"
+  text="LOG"
+  fontSize="14"
+  fontStyle="Bold"
+  textColor="#F6E8CC"
+  color="#3E2818E8"
+  width="68"
+  height="36"
+  rectAlignment="MiddleRight"
+  offsetXY="-10 0"
+  tooltip="Abrir / cerrar historial de acciones"
+/>
+
+<!-- Panel colapsable de historial de acciones -->
+<Panel
+  id="logPanel"
+  active="false"
+  width="470"
+  height="520"
+  rectAlignment="MiddleRight"
+  offsetXY="-86 0"
+  color="#1E1610F2"
+  outline="#8C6A43"
+  outlineSize="2 -2"
+  allowDragging="true"
+  returnToOriginalPositionWhenReleased="false"
+>
+  <VerticalLayout padding="10 10 10 10" spacing="6" childForceExpandHeight="false">
+
+    <!-- Barra superior: Título + Cerrar -->
+    <HorizontalLayout preferredHeight="32" spacing="6" childForceExpandWidth="false">
+      <Text
+        id="logTitle"
+        text="HISTORIAL DE ACCIONES"
+        fontSize="15"
+        fontStyle="Bold"
+        color="#F0D28C"
+        alignment="MiddleLeft"
+        flexibleWidth="1"
+      />
+      <Button
+        id="logCloseBtn"
+        onClick="onToggleLogPanel"
+        text="X"
+        fontSize="13"
+        fontStyle="Bold"
+        textColor="#F5EAD6"
+        color="#4A3322"
+        preferredWidth="30"
+        preferredHeight="28"
+        tooltip="Cerrar panel"
+      />
+    </HorizontalLayout>
+
+    <!-- Filtros por color de jugador -->
+    <HorizontalLayout preferredHeight="28" spacing="4">
+      <Button id="logFilter_All"    class="logFilterBtn" onClick="onFilterLog(All)"    text="Todos"    color="#7A542E" />
+      <Button id="logFilter_Red"    class="logFilterBtn" onClick="onFilterLog(Red)"    text="Rojo"     textColor="#FF8A80" />
+      <Button id="logFilter_Blue"   class="logFilterBtn" onClick="onFilterLog(Blue)"   text="Azul"     textColor="#82B1FF" />
+      <Button id="logFilter_Yellow" class="logFilterBtn" onClick="onFilterLog(Yellow)" text="Amarillo" textColor="#FFE57F" />
+      <Button id="logFilter_Green"  class="logFilterBtn" onClick="onFilterLog(Green)"  text="Verde"    textColor="#A5D6A7" />
+    </HorizontalLayout>
+
+    <!-- Lista scrollable de registros (más recientes arriba) -->
+    <VerticalScrollView
+      id="logScroll"
+      preferredHeight="424"
+      color="#120D09E6"
+      scrollSensitivity="30"
+      verticalScrollbarVisibility="AutoHideAndExpandViewport"
+    >
+      <VerticalLayout
+        padding="10 10 10 10"
+        childForceExpandHeight="false"
+        childControlHeight="true"
+        contentSizeFitter="vertical"
+      >
+        <Text
+          id="logText"
+          text="Sin registros todavía."
+          fontSize="13"
+          alignment="UpperLeft"
+          color="#EFE4CF"
+          horizontalOverflow="Wrap"
+          verticalOverflow="Overflow"
+          resizeTextForBestFit="false"
+        />
+      </VerticalLayout>
+    </VerticalScrollView>
+
+  </VerticalLayout>
+</Panel>
