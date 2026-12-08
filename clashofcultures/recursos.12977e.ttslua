@@ -460,31 +460,52 @@ end
 local MAIN_RESOURCES  = { "Comida", "Madera", "Roca", "Oro", "Ideas" }
 local EXTRA_RESOURCES = { "Felicidad", "Cultura" }
 
+local function getMainTotal()
+  local total = 0
+  for _, res in ipairs(MAIN_RESOURCES) do
+    total = total + (current[res] or 0)
+  end
+  return total
+end
+
+local function formatFullSummary()
+  local mainParts = {}
+  for _, res in ipairs(MAIN_RESOURCES) do
+    table.insert(mainParts, string.format("%s: %d", SHORT_NAMES[res] or res, current[res] or 0))
+  end
+  local extraParts = {}
+  for _, res in ipairs(EXTRA_RESOURCES) do
+    table.insert(extraParts, string.format("%s: %d", SHORT_NAMES[res] or res, current[res] or 0))
+  end
+  return table.concat(mainParts, " | ")
+    .. string.format(" (Tot: %d)  ||  ", getMainTotal())
+    .. table.concat(extraParts, " | ")
+end
+
 function onApply(actionLabel)
   ownerColor = detectOwnerColor()
 
   local hasChanges = false
-  local applied    = {}
+  local changes    = {}
 
   for _, res in ipairs(RESOURCES) do
-    local delta     = pending[res]
-    local maxCap    = MAX_LIMITS[res] or 7
-    local realDelta = 0
+    local delta  = pending[res]
+    local maxCap = MAX_LIMITS[res] or 7
 
     if delta ~= 0 then
-      local oldVal = current[res]
-      local newVal = math.max(0, math.min(maxCap, oldVal + delta))
-      realDelta    = newVal - oldVal
+      local oldVal    = current[res]
+      local newVal    = math.max(0, math.min(maxCap, oldVal + delta))
+      local realDelta = newVal - oldVal
 
       current[res] = newVal
       pending[res] = 0
 
       if realDelta ~= 0 then
         hasChanges = true
+        local signStr = (realDelta > 0) and ("+" .. realDelta) or tostring(realDelta)
+        table.insert(changes, string.format("%s: %d→%d (%s)", res, oldVal, newVal, signStr))
       end
     end
-
-    applied[res] = realDelta
   end
 
   refreshUI()
@@ -493,35 +514,14 @@ function onApply(actionLabel)
     return
   end
 
-  local function formatGroup(list)
-    local parts = {}
-    local total = 0
-    for _, res in ipairs(list) do
-      local val = current[res]
-      local d   = applied[res] or 0
-      total = total + val
-      if d ~= 0 then
-        local signStr = (d > 0) and ("+" .. d) or tostring(d)
-        table.insert(parts, string.format("%s: %d (%s)", res, val, signStr))
-      else
-        table.insert(parts, string.format("%s: %d", res, val))
-      end
-    end
-    return table.concat(parts, " | ") .. string.format("  (Total: %d)", total)
+  local prefix = "[" .. getDisplayPlayerName() .. "] " .. (actionLabel or "Ajuste")
+  local msg    = prefix
+  if hasChanges then
+    msg = msg .. " | " .. table.concat(changes, ", ") .. string.format(" | Total: %d", getMainTotal())
   end
 
-  local header = actionLabel
-    and ("━━ " .. getDisplayPlayerName() .. " — " .. actionLabel .. " ━━")
-    or  ("━━ " .. getDisplayPlayerName() .. " ━━")
-
-  local lines = {
-    header,
-    formatGroup(MAIN_RESOURCES),
-    formatGroup(EXTRA_RESOURCES),
-  }
-
   local tint = ownerColor and stringColorToRGB(ownerColor) or { 1, 1, 1 }
-  printToAll(table.concat(lines, "\n"), tint)
+  printToAll(msg, tint)
 end
 
 function onStartActions()
@@ -532,7 +532,7 @@ function onStartActions()
   buildUI()
 
   local tint = ownerColor and stringColorToRGB(ownerColor) or { 1, 1, 1 }
-  printToAll("━━ " .. getDisplayPlayerName() .. " — Inicia acciones ━━", tint)
+  printToAll("━━ " .. getDisplayPlayerName() .. " — Inicia acciones ━━\n" .. formatFullSummary(), tint)
 end
 
 for i, act in ipairs(CONFIG.ACTION_BUTTONS) do
@@ -548,7 +548,7 @@ for i, act in ipairs(CONFIG.ACTION_BUTTONS) do
       buildUI()
 
       local tint = ownerColor and stringColorToRGB(ownerColor) or { 1, 1, 1 }
-      printToAll("━━ " .. getDisplayPlayerName() .. " — Se quitó " .. act.label .. ": " .. removed .. " ━━", tint)
+      printToAll("[" .. getDisplayPlayerName() .. "] Se quitó " .. act.label .. ": " .. removed, tint)
       return
     end
 
