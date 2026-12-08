@@ -31,7 +31,7 @@ for i, player in ipairs(players) do
 end
 
 end
-
+ 
 
 
 function print_selected_pos_and_rot()
