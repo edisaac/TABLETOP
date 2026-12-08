@@ -13,8 +13,8 @@
        de color (luego clic derecho -> "Actualizar Color").
 
   CONTROLES:
-    - Botones "-" y "+": clic izquierdo (-1 / +1), clic derecho (-3 / +3).
-    - ACEPTAR  : Confirma el lote, guarda en onSave y envía 1 línea al chat.
+    - Botones "-" y "+": restan o suman 1 al cambio pendiente.
+    - ACEPTAR  : Confirma el lote, guarda en onSave y envía el resumen al chat.
     - CANCELAR : Descarta todos los cambios pendientes.
 ================================================================================
 ]]
@@ -220,8 +220,8 @@ local function buildUI()
     tooltip        = "Jugador: " .. getDisplayPlayerName(),
     position       = { CONFIG.COLOR_BADGE_POS[1], btnY, CONFIG.COLOR_BADGE_POS[2] },
     scale          = CONFIG.BTN_SCALE,
-    width          = 80,
-    height         = 80,
+    width          = 160,
+    height         = 160,
     color          = badgeColor,
     hover_color    = badgeColor,
     press_color    = badgeColor,
@@ -249,7 +249,7 @@ local function buildUI()
       click_function = "onMinus_" .. i,
       function_owner = self,
       label          = "-",
-      tooltip        = res .. " | Clic izq: -1 | Clic der: -3",
+      tooltip        = res .. " -",
       position       = { CONFIG.X_MINUS, btnY, z },
       scale          = CONFIG.BTN_SCALE,
       width          = 95,
@@ -266,7 +266,7 @@ local function buildUI()
       click_function = "onPlus_" .. i,
       function_owner = self,
       label          = "+",
-      tooltip        = res .. " | Clic izq: +1 | Clic der: +3",
+      tooltip        = res .. " +",
       position       = { CONFIG.X_PLUS, btnY, z },
       scale          = CONFIG.BTN_SCALE,
       width          = 95,
@@ -331,11 +331,10 @@ end
 
 function noop() end
 
-local function adjustPending(resIndex, sign, altClick)
+local function adjustPending(resIndex, sign)
   local res      = RESOURCES[resIndex]
-  local step     = altClick and 3 or 1
   local maxCap   = MAX_LIMITS[res] or 7
-  local proposed = current[res] + pending[res] + (sign * step)
+  local proposed = current[res] + pending[res] + sign
   local clamped  = math.max(0, math.min(maxCap, proposed))
 
   pending[res] = clamped - current[res]
@@ -343,11 +342,11 @@ local function adjustPending(resIndex, sign, altClick)
 end
 
 for i = 1, #RESOURCES do
-  _G["onMinus_" .. i] = function(obj, player_color, alt_click)
-    adjustPending(i, -1, alt_click)
+  _G["onMinus_" .. i] = function()
+    adjustPending(i, -1)
   end
-  _G["onPlus_" .. i] = function(obj, player_color, alt_click)
-    adjustPending(i, 1, alt_click)
+  _G["onPlus_" .. i] = function()
+    adjustPending(i, 1)
   end
 end
 
