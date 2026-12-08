@@ -482,14 +482,19 @@ local function formatFullSummary()
     .. table.concat(extraParts, " | ")
 end
 
-local function pushGlobalLog(text, isTurnStart)
+IS_RESOURCE_CARD = true
+
+function getResourceSummary()
+  return formatFullSummary()
+end
+
+local function pushGlobalLog(text)
   if Global and Global.call then
     pcall(function()
       Global.call("addActionLog", {
-        color       = ownerColor or "White",
-        player      = getDisplayPlayerName(),
-        text        = text,
-        isTurnStart = isTurnStart == true,
+        color  = ownerColor or "White",
+        player = getDisplayPlayerName(),
+        text   = text,
       })
     end)
   end
@@ -527,15 +532,14 @@ function onApply(actionLabel)
     return
   end
 
-  local prefix = "[" .. getDisplayPlayerName() .. "] " .. (actionLabel or "Ajuste")
-  local msg    = prefix
+  local body = actionLabel or "Ajuste"
   if hasChanges then
-    msg = msg .. " | " .. table.concat(changes, ", ") .. string.format(" | Total: %d", getMainTotal())
+    body = body .. " | " .. table.concat(changes, ", ") .. string.format(" | Total: %d", getMainTotal())
   end
 
   local tint = ownerColor and stringColorToRGB(ownerColor) or { 1, 1, 1 }
-  printToAll(msg, tint)
-  pushGlobalLog(msg, false)
+  printToAll("[" .. getDisplayPlayerName() .. "] " .. body, tint)
+  pushGlobalLog(body)
 end
 
 function onStartActions()
@@ -544,11 +548,6 @@ function onStartActions()
   extraCount       = 0
   activeActionSlot = nil
   buildUI()
-
-  local msg  = "━━ " .. getDisplayPlayerName() .. " — Inicia acciones ━━\n" .. formatFullSummary()
-  local tint = ownerColor and stringColorToRGB(ownerColor) or { 1, 1, 1 }
-  printToAll(msg, tint)
-  pushGlobalLog(msg, true)
 end
 
 for i, act in ipairs(CONFIG.ACTION_BUTTONS) do
@@ -563,10 +562,10 @@ for i, act in ipairs(CONFIG.ACTION_BUTTONS) do
       end
       buildUI()
 
-      local msg  = "[" .. getDisplayPlayerName() .. "] Se quitó " .. act.label .. ": " .. removed
+      local body = "Se quitó " .. act.label .. ": " .. removed
       local tint = ownerColor and stringColorToRGB(ownerColor) or { 1, 1, 1 }
-      printToAll(msg, tint)
-      pushGlobalLog(msg, false)
+      printToAll("[" .. getDisplayPlayerName() .. "] " .. body, tint)
+      pushGlobalLog(body)
       return
     end
 
