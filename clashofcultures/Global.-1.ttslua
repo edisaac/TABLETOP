@@ -243,41 +243,56 @@ end
   PANEL DE PUNTUACIÓN FINAL (UI XML COLAPSABLE - IMPLEMENTACIÓN INDEPENDIENTE)
   Mantiene intacto el botón 3D "End Game Score Button" para comparación.
 =========================================================================== ]]
--- Orden de colores sincronizado con los índices de *_SCORE_ZONES
-local SCORE_COLORS = { "Red", "Yellow", "Blue", "Green" }
-local SCORE_COLOR_LABELS = {
-  Red    = "Rojo",
-  Yellow = "Amarillo",
-  Blue   = "Azul",
-  Green  = "Verde",
+local SCORE_CONFIG = {
+  -- Orden sincronizado con los índices de *_SCORE_ZONES en Global
+  COLORS = { "Red", "Yellow", "Blue", "Green" },
+  COLOR_LABELS = {
+    Red    = "Rojo",
+    Yellow = "Amarillo",
+    Blue   = "Azul",
+    Green  = "Verde",
+  },
+  OBJ_TYPE = {
+    CARD  = "Card",
+    DECK  = "Deck",
+    BLOCK = "Block",
+  },
+  TAGS = {
+    GOLD    = "Gold",
+    TOKEN   = "Token",
+    PORT    = "port",
+    CULTURE = "culture",
+    UNIT    = "unit",
+  },
+  VP = {
+    CITY                 = 1,
+    ADVANCE              = 0.5,
+    OBJECTIVE_CARD       = 2,
+    WONDER_CARD          = 5,
+    WONDER_BLOCK_PENALTY = -2,
+    WONDER_OWN_BLOCK     = 2,
+    WONDER_GOLD_BLOCK    = 1,
+    EVENT_BLOCK          = 1,
+    EVENT_COLOR          = 2,
+    EVENT_GOLD           = -1,
+    EVENT_TOKEN          = 0.5,
+    EVENT_CARD           = 2,
+    CIV_VIKINGS_OBELISK  = 1,
+    CIV_PHOENICIA_PORT   = 0.5,
+    CIV_CELTS_CULTURE    = 1,
+    CIV_AZTECS_UNIT      = 0.5,
+  },
+  UI = {
+    ROW_BG_WINNER = "#3B2D18F0",
+    ROW_BG_ODD    = "#261C14E6",
+    ROW_BG_EVEN   = "#1C140EE6",
+    TEXT_GOLD     = "#F0D28C",
+    TEXT_MUTED    = "#C8B89C",
+    TEXT_DEFAULT  = "#EFE4CF",
+  },
 }
 
-local SCORE_VP = {
-  CITY                 = 1,
-  ADVANCE              = 0.5,
-  OBJECTIVE_CARD       = 2,
-  WONDER_CARD          = 5,
-  WONDER_BLOCK_PENALTY = -2,
-  WONDER_OWN_BLOCK     = 2,
-  WONDER_GOLD_BLOCK    = 1,
-  EVENT_BLOCK          = 1,
-  EVENT_COLOR          = 2,
-  EVENT_GOLD           = -1,
-  EVENT_TOKEN          = 0.5,
-  EVENT_CARD           = 2,
-  CIV_VIKINGS_OBELISK  = 1,
-  CIV_PHOENICIA_PORT   = 0.5,
-  CIV_CELTS_CULTURE    = 1,
-  CIV_AZTECS_UNIT      = 0.5,
-}
-
-local SCORE_ROW_BG = {
-  WINNER = "#3B2D18F0",
-  ODD    = "#261C14E6",
-  EVEN   = "#1C140EE6",
-}
-
-local lastScoreSnapshot = nil
+-- ── Helpers puros ────────────────────────────────────────────────────────────
 
 local function formatVP(value)
   local rounded = math.floor(value * 10 + 0.5) / 10
@@ -287,11 +302,29 @@ local function formatVP(value)
   return tostring(rounded)
 end
 
+local function countMatching(objects, predicate)
+  local count = 0
+  for _, obj in ipairs(objects or {}) do
+    if predicate(obj) then
+      count = count + 1
+    end
+  end
+  return count
+end
+
+local function countCardsInObject(obj)
+  if obj.type == SCORE_CONFIG.OBJ_TYPE.CARD then
+    return 1
+  elseif obj.type == SCORE_CONFIG.OBJ_TYPE.DECK then
+    return #obj.getObjects()
+  end
+  return 0
+end
+
 local function getZoneObjectsSafe(guid)
   if type(guid) ~= "string" then return {} end
   local zone = getObjectFromGUID(guid)
-  if not zone then return {} end
-  return zone.getObjects() or {}
+  return (zone and zone.getObjects()) or {}
 end
 
 local function resolveZoneObjectLists(guids)
@@ -303,21 +336,32 @@ local function resolveZoneObjectLists(guids)
   return lists
 end
 
-local function createScoreEntry(index, color)
-  local playerObj  = Player[color]
-  local isSeated   = playerObj ~= nil and playerObj.seated == true
-  local colorLabel = SCORE_COLOR_LABELS[color] or color
-  local displayName
-  if isSeated and playerObj.steam_name and playerObj.steam_name ~= "" then
-    displayName = string.format("%s (%s)", playerObj.steam_name, colorLabel)
-  else
-    displayName = colorLabel
-  end
+local function loadScoringZonesSnapshot()
+  return {
+    map        = getZoneObjectsSafe(MAP_ZONE),
+    advances   = resolveZoneObjectLists(ADVANCE_SCORE_ZONES),
+    objectives = resolveZoneObjectLists(OBJECTIVE_SCORE_ZONES),
+    wonders    = resolveZoneObjectLists(WONDER_SCORE_ZONES),
+    events     = resolveZoneObjectLists(EVENTS_SCORE_ZONES),
+    civs       = resolveZoneObjectLists(CIV_SORE_ZONES),
+  }
+end
 
+local function buildPlayerDisplayName(color, playerObj, isSeated)
+  local colorLabel = SCORE_CONFIG.COLOR_LABELS[color] or color
+  if isSeated and playerObj.steam_name and playerObj.steam_name ~= "" then
+    return string.format("%s (%s)", playerObj.steam_name, colorLabel)
+  end
+  return colorLabel
+end
+
+local function createScoreEntry(index, color)
+  local playerObj = Player[color]
+  local isSeated  = playerObj ~= nil and playerObj.seated == true
   return {
     index      = index,
     color      = color,
-    name       = displayName,
+    name       = buildPlayerDisplayName(color, playerObj, isSeated),
     seated     = isSeated,
     cities     = 0,
     advances   = 0,
@@ -330,135 +374,145 @@ local function createScoreEntry(index, color)
   }
 end
 
+-- ── Reglas de puntuación por categoría ───────────────────────────────────────
+
 local function scoreCities(entries, mapObjects)
   for _, entry in ipairs(entries) do
-    for _, obj in ipairs(mapObjects) do
-      if obj.hasTag(entry.color) then
-        entry.cities = entry.cities + SCORE_VP.CITY
-      end
+    local count = countMatching(mapObjects, function(obj)
+      return obj.hasTag(entry.color)
+    end)
+    entry.cities = entry.cities + (count * SCORE_CONFIG.VP.CITY)
+  end
+end
+
+local function scoreAdvances(entries, advanceZones, civZones)
+  local BLOCK = SCORE_CONFIG.OBJ_TYPE.BLOCK
+  for i, entry in ipairs(entries) do
+    local boardCubes = countMatching(advanceZones[i], function(cube)
+      return cube.hasTag(entry.color)
+    end)
+    local civCubes = countMatching(civZones[i], function(cube)
+      return cube.type == BLOCK and cube.hasTag(entry.color)
+    end)
+    entry.advances = entry.advances + ((boardCubes + civCubes) * SCORE_CONFIG.VP.ADVANCE)
+  end
+end
+
+local function scoreObjectives(entries, objectiveZones)
+  for i, entry in ipairs(entries) do
+    for _, obj in ipairs(objectiveZones[i] or {}) do
+      entry.objectives = entry.objectives + (countCardsInObject(obj) * SCORE_CONFIG.VP.OBJECTIVE_CARD)
     end
   end
 end
 
-local function scoreAdvances(entries, advanceZoneObjects, civZoneObjects)
-  for i, entry in ipairs(entries) do
-    for _, cube in ipairs(advanceZoneObjects[i] or {}) do
-      if cube.hasTag(entry.color) then
-        entry.advances = entry.advances + SCORE_VP.ADVANCE
-      end
-    end
-    for _, cube in ipairs(civZoneObjects[i] or {}) do
-      if cube.type == "Block" and cube.hasTag(entry.color) then
-        entry.advances = entry.advances + SCORE_VP.ADVANCE
-      end
-    end
-  end
-end
+local function scoreWonders(entries, wonderZones, warnings)
+  local OBJ  = SCORE_CONFIG.OBJ_TYPE
+  local TAGS = SCORE_CONFIG.TAGS
+  local VP   = SCORE_CONFIG.VP
 
-local function scoreObjectives(entries, objectiveZoneObjects)
   for i, entry in ipairs(entries) do
-    for _, obj in ipairs(objectiveZoneObjects[i] or {}) do
-      if obj.type == "Card" then
-        entry.objectives = entry.objectives + SCORE_VP.OBJECTIVE_CARD
-      elseif obj.type == "Deck" then
-        entry.objectives = entry.objectives + (SCORE_VP.OBJECTIVE_CARD * #obj.getObjects())
-      end
-    end
-  end
-end
-
-local function scoreWonders(entries, wonderZoneObjects, warnings)
-  for i, entry in ipairs(entries) do
-    for _, obj in ipairs(wonderZoneObjects[i] or {}) do
-      if obj.type == "Card" then
-        entry.wonders = entry.wonders + SCORE_VP.WONDER_CARD
-      elseif obj.type == "Deck" then
-        local colorLabel = SCORE_COLOR_LABELS[entry.color] or entry.color
+    for _, obj in ipairs(wonderZones[i] or {}) do
+      if obj.type == OBJ.CARD then
+        entry.wonders = entry.wonders + VP.WONDER_CARD
+      elseif obj.type == OBJ.DECK then
+        local colorLabel = SCORE_CONFIG.COLOR_LABELS[entry.color] or entry.color
         table.insert(warnings, string.format(
           "⚠ %s tiene Maravillas apiladas en mazo: sepáralas y pulsa Recalcular.",
           colorLabel
         ))
-      elseif obj.type == "Block" and not obj.hasTag("Gold") then
-        entry.wonders = entry.wonders + SCORE_VP.WONDER_BLOCK_PENALTY
+      elseif obj.type == OBJ.BLOCK and not obj.hasTag(TAGS.GOLD) then
+        entry.wonders = entry.wonders + VP.WONDER_BLOCK_PENALTY
       end
     end
 
-    for j, zoneObjects in ipairs(wonderZoneObjects) do
+    for j, zoneObjects in ipairs(wonderZones) do
       for _, block in ipairs(zoneObjects) do
         if block.hasTag(entry.color) then
-          entry.wonders = entry.wonders + SCORE_VP.WONDER_OWN_BLOCK
+          entry.wonders = entry.wonders + VP.WONDER_OWN_BLOCK
         end
-        if block.hasTag("Gold") and j == i then
-          entry.wonders = entry.wonders + SCORE_VP.WONDER_GOLD_BLOCK
+        if block.hasTag(TAGS.GOLD) and j == i then
+          entry.wonders = entry.wonders + VP.WONDER_GOLD_BLOCK
         end
       end
     end
   end
 end
 
-local function scoreEvents(entries, eventZoneObjects)
+local function scoreSingleEventObject(obj, playerColor)
+  local OBJ  = SCORE_CONFIG.OBJ_TYPE
+  local TAGS = SCORE_CONFIG.TAGS
+  local VP   = SCORE_CONFIG.VP
+
+  if obj.type == OBJ.BLOCK then
+    return VP.EVENT_BLOCK
+  elseif obj.hasTag(playerColor) then
+    return VP.EVENT_COLOR
+  elseif obj.hasTag(TAGS.GOLD) then
+    return VP.EVENT_GOLD
+  elseif obj.hasTag(TAGS.TOKEN) then
+    return VP.EVENT_TOKEN
+  end
+  return countCardsInObject(obj) * VP.EVENT_CARD
+end
+
+local function scoreEvents(entries, eventZones)
   for i, entry in ipairs(entries) do
-    for _, obj in ipairs(eventZoneObjects[i] or {}) do
-      if obj.type == "Block" then
-        entry.events = entry.events + SCORE_VP.EVENT_BLOCK
-      elseif obj.hasTag(entry.color) then
-        entry.events = entry.events + SCORE_VP.EVENT_COLOR
-      elseif obj.hasTag("Gold") then
-        entry.events = entry.events + SCORE_VP.EVENT_GOLD
-      elseif obj.hasTag("Token") then
-        entry.events = entry.events + SCORE_VP.EVENT_TOKEN
-      elseif obj.type == "Card" then
-        entry.events = entry.events + SCORE_VP.EVENT_CARD
-      elseif obj.type == "Deck" then
-        entry.events = entry.events + (SCORE_VP.EVENT_CARD * #obj.getObjects())
-      end
+    for _, obj in ipairs(eventZones[i] or {}) do
+      entry.events = entry.events + scoreSingleEventObject(obj, entry.color)
     end
   end
 end
 
 local CIV_SCORERS = {
   vikings = function(entry, civObjects, _mapObjects)
-    for _, obelisk in ipairs(civObjects) do
-      if obelisk.hasTag(entry.color) then
-        entry.civ = entry.civ + SCORE_VP.CIV_VIKINGS_OBELISK
-      end
-    end
+    local count = countMatching(civObjects, function(obj)
+      return obj.hasTag(entry.color)
+    end)
+    return count * SCORE_CONFIG.VP.CIV_VIKINGS_OBELISK
   end,
   phonenicia = function(entry, _civObjects, mapObjects)
-    for _, port in ipairs(mapObjects) do
-      if port.hasTag(entry.color) and port.hasTag("port") then
-        entry.civ = entry.civ + SCORE_VP.CIV_PHOENICIA_PORT
-      end
-    end
+    local count = countMatching(mapObjects, function(obj)
+      return obj.hasTag(entry.color) and obj.hasTag(SCORE_CONFIG.TAGS.PORT)
+    end)
+    return count * SCORE_CONFIG.VP.CIV_PHOENICIA_PORT
   end,
-  celts = function(entry, _civObjects, mapObjects)
-    for _, token in ipairs(mapObjects) do
-      if token.hasTag("culture") then
-        entry.civ = entry.civ + SCORE_VP.CIV_CELTS_CULTURE
-      end
-    end
+  celts = function(_entry, _civObjects, mapObjects)
+    local count = countMatching(mapObjects, function(obj)
+      return obj.hasTag(SCORE_CONFIG.TAGS.CULTURE)
+    end)
+    return count * SCORE_CONFIG.VP.CIV_CELTS_CULTURE
   end,
-  aztecs = function(entry, civObjects, _mapObjects)
-    for _, unit in ipairs(civObjects) do
-      if unit.hasTag("unit") then
-        entry.civ = entry.civ + SCORE_VP.CIV_AZTECS_UNIT
-      end
-    end
+  aztecs = function(_entry, civObjects, _mapObjects)
+    local count = countMatching(civObjects, function(obj)
+      return obj.hasTag(SCORE_CONFIG.TAGS.UNIT)
+    end)
+    return count * SCORE_CONFIG.VP.CIV_AZTECS_UNIT
   end,
 }
 
-local function scoreCivs(entries, civZoneObjects, mapObjects)
+local function scoreCivs(entries, civZones, mapObjects)
   for i, entry in ipairs(entries) do
-    local civObjects = civZoneObjects[i] or {}
+    local civObjects = civZones[i] or {}
     for _, civCard in ipairs(civObjects) do
       for tag, scorer in pairs(CIV_SCORERS) do
         if civCard.hasTag(tag) then
-          scorer(entry, civObjects, mapObjects)
+          entry.civ = entry.civ + scorer(entry, civObjects, mapObjects)
           break
         end
       end
     end
   end
+end
+
+local function compareScoreEntries(a, b)
+  if a.total ~= b.total then
+    return a.total > b.total
+  end
+  if a.seated ~= b.seated then
+    return a.seated
+  end
+  return a.index < b.index
 end
 
 local function finalizeAndRankScores(entries)
@@ -467,22 +521,11 @@ local function finalizeAndRankScores(entries)
       + entry.wonders + entry.events + entry.civ
   end
 
-  table.sort(entries, function(a, b)
-    if a.total ~= b.total then
-      return a.total > b.total
-    end
-    if a.seated ~= b.seated then
-      return a.seated
-    end
-    return a.index < b.index
-  end)
+  table.sort(entries, compareScoreEntries)
 
   for i, entry in ipairs(entries) do
-    if i > 1 and entries[i - 1].total == entry.total then
-      entry.rank = entries[i - 1].rank
-    else
-      entry.rank = i
-    end
+    local isTie = (i > 1 and entries[i - 1].total == entry.total)
+    entry.rank  = isTie and entries[i - 1].rank or i
   end
 end
 
@@ -490,32 +533,27 @@ function calculateEndGameScores()
   local entries  = {}
   local warnings = {}
 
-  for i, color in ipairs(SCORE_COLORS) do
+  for i, color in ipairs(SCORE_CONFIG.COLORS) do
     entries[i] = createScoreEntry(i, color)
   end
 
-  local mapObjects           = getZoneObjectsSafe(MAP_ZONE)
-  local advanceZoneObjects   = resolveZoneObjectLists(ADVANCE_SCORE_ZONES)
-  local objectiveZoneObjects = resolveZoneObjectLists(OBJECTIVE_SCORE_ZONES)
-  local wonderZoneObjects    = resolveZoneObjectLists(WONDER_SCORE_ZONES)
-  local eventZoneObjects     = resolveZoneObjectLists(EVENTS_SCORE_ZONES)
-  local civZoneObjects       = resolveZoneObjectLists(CIV_SORE_ZONES)
-
-  scoreCities(entries, mapObjects)
-  scoreAdvances(entries, advanceZoneObjects, civZoneObjects)
-  scoreObjectives(entries, objectiveZoneObjects)
-  scoreWonders(entries, wonderZoneObjects, warnings)
-  scoreEvents(entries, eventZoneObjects)
-  scoreCivs(entries, civZoneObjects, mapObjects)
+  local zones = loadScoringZonesSnapshot()
+  scoreCities(entries, zones.map)
+  scoreAdvances(entries, zones.advances, zones.civs)
+  scoreObjectives(entries, zones.objectives)
+  scoreWonders(entries, zones.wonders, warnings)
+  scoreEvents(entries, zones.events)
+  scoreCivs(entries, zones.civs, zones.map)
   finalizeAndRankScores(entries)
 
-  lastScoreSnapshot = {
+  return {
     entries  = entries,
     warnings = warnings,
     turn     = turnCounter,
   }
-  return lastScoreSnapshot
 end
+
+-- ── Controlador UI del panel SCORE ───────────────────────────────────────────
 
 refreshScoreVisibility = function()
   local visible = {}
@@ -533,12 +571,48 @@ refreshScoreVisibility = function()
   end
 end
 
-local function renderScorePanel()
-  if not lastScoreSnapshot then
-    calculateEndGameScores()
+local function renderScoreRow(rowIndex, entry, isLeader)
+  local rowId = "scoreRow_" .. rowIndex
+  if not entry then
+    UI.setAttribute(rowId, "active", "false")
+    return
   end
 
-  local snapshot = lastScoreSnapshot
+  local style   = SCORE_CONFIG.UI
+  local bgColor = isLeader and style.ROW_BG_WINNER
+    or ((rowIndex % 2 == 1) and style.ROW_BG_ODD or style.ROW_BG_EVEN)
+  local hex       = LOG_HEX_COLORS[entry.color] or style.TEXT_DEFAULT
+  local rankLabel = isLeader and ("★ " .. entry.rank .. ".") or (entry.rank .. ".")
+
+  UI.setAttribute(rowId, "active", "true")
+  UI.setAttribute(rowId, "color", bgColor)
+
+  UI.setValue("scoreRank_" .. rowIndex, rankLabel)
+  UI.setAttribute("scoreRank_" .. rowIndex, "color", isLeader and style.TEXT_GOLD or style.TEXT_MUTED)
+
+  UI.setValue("scorePlayer_" .. rowIndex, entry.name)
+  UI.setAttribute("scorePlayer_" .. rowIndex, "color", hex)
+
+  UI.setValue("scoreCities_" .. rowIndex,     formatVP(entry.cities))
+  UI.setValue("scoreAdvances_" .. rowIndex,   formatVP(entry.advances))
+  UI.setValue("scoreObjectives_" .. rowIndex, formatVP(entry.objectives))
+  UI.setValue("scoreWonders_" .. rowIndex,    formatVP(entry.wonders))
+  UI.setValue("scoreEvents_" .. rowIndex,     formatVP(entry.events))
+  UI.setValue("scoreCiv_" .. rowIndex,        formatVP(entry.civ))
+
+  UI.setValue("scoreTotal_" .. rowIndex, formatVP(entry.total) .. " VP")
+  UI.setAttribute("scoreTotal_" .. rowIndex, "color", isLeader and style.TEXT_GOLD or hex)
+end
+
+local function renderScoreWarnings(warnings)
+  local hasWarnings = (#warnings > 0)
+  UI.setAttribute("scoreWarningBox", "active", hasWarnings and "true" or "false")
+  if hasWarnings then
+    UI.setValue("scoreWarningText", table.concat(warnings, "\n"))
+  end
+end
+
+local function renderScorePanel(snapshot)
   local metaText = (snapshot.turn and snapshot.turn > 0)
     and string.format("Turno %d", snapshot.turn)
     or  "Recién calculado"
@@ -546,60 +620,32 @@ local function renderScorePanel()
 
   local entries        = snapshot.entries
   local hasAnyPositive = (#entries > 0 and entries[1].total > 0)
-  for row = 1, 4 do
-    local entry = entries[row]
-    local rowId = "scoreRow_" .. row
-    if entry then
-      UI.setAttribute(rowId, "active", "true")
-
-      local isLeader = hasAnyPositive and entry.rank == 1
-      local bgColor  = isLeader and SCORE_ROW_BG.WINNER
-        or ((row % 2 == 1) and SCORE_ROW_BG.ODD or SCORE_ROW_BG.EVEN)
-      UI.setAttribute(rowId, "color", bgColor)
-
-      local hex = LOG_HEX_COLORS[entry.color] or "#EFE4CF"
-      local rankLabel = isLeader and ("★ " .. entry.rank .. ".") or (entry.rank .. ".")
-      UI.setValue("scoreRank_" .. row, rankLabel)
-      UI.setAttribute("scoreRank_" .. row, "color", isLeader and "#F0D28C" or "#C8B89C")
-
-      UI.setValue("scorePlayer_" .. row, entry.name)
-      UI.setAttribute("scorePlayer_" .. row, "color", hex)
-
-      UI.setValue("scoreCities_" .. row,     formatVP(entry.cities))
-      UI.setValue("scoreAdvances_" .. row,   formatVP(entry.advances))
-      UI.setValue("scoreObjectives_" .. row, formatVP(entry.objectives))
-      UI.setValue("scoreWonders_" .. row,    formatVP(entry.wonders))
-      UI.setValue("scoreEvents_" .. row,     formatVP(entry.events))
-      UI.setValue("scoreCiv_" .. row,        formatVP(entry.civ))
-      UI.setValue("scoreTotal_" .. row,      formatVP(entry.total) .. " VP")
-      UI.setAttribute("scoreTotal_" .. row, "color", isLeader and "#F0D28C" or hex)
-    else
-      UI.setAttribute(rowId, "active", "false")
-    end
+  for rowIndex = 1, #SCORE_CONFIG.COLORS do
+    local entry    = entries[rowIndex]
+    local isLeader = entry ~= nil and hasAnyPositive and entry.rank == 1
+    renderScoreRow(rowIndex, entry, isLeader)
   end
 
-  local hasWarnings = (#snapshot.warnings > 0)
-  UI.setAttribute("scoreWarningBox", "active", hasWarnings and "true" or "false")
-  if hasWarnings then
-    UI.setValue("scoreWarningText", table.concat(snapshot.warnings, "\n"))
-  end
+  renderScoreWarnings(snapshot.warnings)
+end
+
+local function refreshScorePanel()
+  renderScorePanel(calculateEndGameScores())
 end
 
 function onToggleScorePanel(player)
-  local c = player and player.color or "White"
-  scoreOpenPlayers[c] = not scoreOpenPlayers[c]
-  if scoreOpenPlayers[c] then
-    logOpenPlayers[c] = false
+  local color = player and player.color or "White"
+  scoreOpenPlayers[color] = not scoreOpenPlayers[color]
+  if scoreOpenPlayers[color] then
+    logOpenPlayers[color] = false
     refreshLogVisibility()
-    calculateEndGameScores()
-    renderScorePanel()
+    refreshScorePanel()
   end
   refreshScoreVisibility()
 end
 
 function onRecalculateScore(_player)
-  calculateEndGameScores()
-  renderScorePanel()
+  refreshScorePanel()
 end
 
 function onSave()

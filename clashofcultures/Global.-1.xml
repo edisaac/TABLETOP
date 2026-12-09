@@ -132,10 +132,10 @@
   allowDragging="true"
   returnToOriginalPositionWhenReleased="false"
 >
-  <VerticalLayout padding="12 12 12 12" spacing="8" childForceExpandHeight="false">
+  <VerticalLayout padding="12 12 12 12" spacing="8" childForceExpandHeight="false" childAlignment="UpperCenter">
 
     <!-- Barra superior: Título + Estado + Acciones -->
-    <HorizontalLayout preferredHeight="32" spacing="6" childForceExpandWidth="false">
+    <HorizontalLayout preferredHeight="30" flexibleHeight="0" spacing="6" childForceExpandWidth="false" childForceExpandHeight="false" childAlignment="MiddleLeft">
       <Text
         id="scoreTitle"
         text="PUNTUACIÓN"
@@ -144,6 +144,7 @@
         color="#F0D28C"
         alignment="MiddleLeft"
         preferredWidth="130"
+        preferredHeight="26"
       />
       <Text
         id="scoreMeta"
@@ -152,6 +153,7 @@
         color="#B8A382"
         alignment="MiddleLeft"
         flexibleWidth="1"
+        preferredHeight="26"
       />
       <Button
         id="scoreRecalcBtn"
@@ -160,7 +162,8 @@
         text="Recalcular"
         color="#6E4A24"
         preferredWidth="86"
-        preferredHeight="28"
+        preferredHeight="26"
+        flexibleHeight="0"
         tooltip="Volver a contar todos los puntos del tablero"
       />
       <Button
@@ -168,14 +171,15 @@
         class="scoreActionBtn"
         onClick="onToggleScorePanel"
         text="X"
-        preferredWidth="30"
-        preferredHeight="28"
+        preferredWidth="28"
+        preferredHeight="26"
+        flexibleHeight="0"
         tooltip="Cerrar panel"
       />
     </HorizontalLayout>
 
     <!-- Cabecera de la tabla -->
-    <Panel preferredHeight="28" color="#2C1F16">
+    <Panel preferredHeight="28" flexibleHeight="0" color="#2C1F16">
       <HorizontalLayout padding="6 6 2 2" spacing="4" childForceExpandWidth="false">
         <Text class="scoreHeaderCell" text="#"          preferredWidth="42" />
         <Text class="scoreHeaderCell" text="JUGADOR"    alignment="MiddleLeft" flexibleWidth="1" />
@@ -190,7 +194,7 @@
     </Panel>
 
     <!-- Filas de jugadores (4 colores fijos, ordenados dinámicamente por VP) -->
-    <VerticalLayout spacing="4" childForceExpandHeight="false">
+    <VerticalLayout preferredHeight="156" flexibleHeight="0" spacing="4" childForceExpandHeight="false">
       <Panel id="scoreRow_1" preferredHeight="36" color="#261C14E6">
         <HorizontalLayout padding="6 6 2 2" spacing="4" childForceExpandWidth="false">
           <Text id="scoreRank_1"       class="scoreNumCell" text="-" fontStyle="Bold" preferredWidth="42" />
@@ -252,7 +256,8 @@
     <Panel
       id="scoreWarningBox"
       active="false"
-      preferredHeight="56"
+      preferredHeight="52"
+      flexibleHeight="0"
       color="#4A2312EE"
       outline="#D97724"
       outlineSize="1 -1"
