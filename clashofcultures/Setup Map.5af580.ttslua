@@ -96,6 +96,10 @@ DealCivCards(3)
 -- give out Action and Objective Cards
 DealActionCards(1)
 DealObjectiveCards(1)
+-- clear action log
+if Global and Global.call then
+  pcall(function() Global.call("clearActionLog") end)
+end
 -- now go away button!
 destroyObject(self)
 end

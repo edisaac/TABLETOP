@@ -1,6 +1,9 @@
 <!-- Xml UI. See documentation: https://api.tabletopsimulator.com/ui/introUI/ -->
 <Defaults>
   <Button class="logFilterBtn" fontSize="12" fontStyle="Bold" textColor="#F5EAD6" color="#3B2A1E" />
+  <Button class="scoreActionBtn" fontSize="12" fontStyle="Bold" textColor="#F5EAD6" color="#4A3322" />
+  <Text class="scoreHeaderCell" fontSize="11" fontStyle="Bold" color="#D9B978" alignment="MiddleCenter" />
+  <Text class="scoreNumCell" fontSize="13" color="#EFE4CF" alignment="MiddleCenter" />
 </Defaults>
 
 <!-- Botón colapsable fijo en el borde derecho -->
@@ -95,6 +98,177 @@
         />
       </VerticalLayout>
     </VerticalScrollView>
+
+  </VerticalLayout>
+</Panel>
+
+<!-- Botón colapsable de puntuación fijo debajo de LOG -->
+<Button
+  id="scoreToggleBtn"
+  onClick="onToggleScorePanel"
+  text="SCORE"
+  fontSize="13"
+  fontStyle="Bold"
+  textColor="#F6E8CC"
+  color="#3E2818E8"
+  width="68"
+  height="36"
+  rectAlignment="MiddleRight"
+  offsetXY="-10 -44"
+  tooltip="Abrir / cerrar tabla de puntuación"
+/>
+
+<!-- Panel colapsable de puntuación final (desglose por categoría) -->
+<Panel
+  id="scorePanel"
+  active="false"
+  width="720"
+  height="330"
+  rectAlignment="MiddleRight"
+  offsetXY="-86 0"
+  color="#1E1610F2"
+  outline="#8C6A43"
+  outlineSize="2 -2"
+  allowDragging="true"
+  returnToOriginalPositionWhenReleased="false"
+>
+  <VerticalLayout padding="12 12 12 12" spacing="8" childForceExpandHeight="false">
+
+    <!-- Barra superior: Título + Estado + Acciones -->
+    <HorizontalLayout preferredHeight="32" spacing="6" childForceExpandWidth="false">
+      <Text
+        id="scoreTitle"
+        text="PUNTUACIÓN"
+        fontSize="15"
+        fontStyle="Bold"
+        color="#F0D28C"
+        alignment="MiddleLeft"
+        preferredWidth="130"
+      />
+      <Text
+        id="scoreMeta"
+        text="Sin calcular"
+        fontSize="11"
+        color="#B8A382"
+        alignment="MiddleLeft"
+        flexibleWidth="1"
+      />
+      <Button
+        id="scoreRecalcBtn"
+        class="scoreActionBtn"
+        onClick="onRecalculateScore"
+        text="Recalcular"
+        color="#6E4A24"
+        preferredWidth="86"
+        preferredHeight="28"
+        tooltip="Volver a contar todos los puntos del tablero"
+      />
+      <Button
+        id="scoreCloseBtn"
+        class="scoreActionBtn"
+        onClick="onToggleScorePanel"
+        text="X"
+        preferredWidth="30"
+        preferredHeight="28"
+        tooltip="Cerrar panel"
+      />
+    </HorizontalLayout>
+
+    <!-- Cabecera de la tabla -->
+    <Panel preferredHeight="28" color="#2C1F16">
+      <HorizontalLayout padding="6 6 2 2" spacing="4" childForceExpandWidth="false">
+        <Text class="scoreHeaderCell" text="#"          preferredWidth="42" />
+        <Text class="scoreHeaderCell" text="JUGADOR"    alignment="MiddleLeft" flexibleWidth="1" />
+        <Text class="scoreHeaderCell" text="CIUD."      preferredWidth="58" />
+        <Text class="scoreHeaderCell" text="AVAN."      preferredWidth="58" />
+        <Text class="scoreHeaderCell" text="OBJ."       preferredWidth="54" />
+        <Text class="scoreHeaderCell" text="MARAV."     preferredWidth="62" />
+        <Text class="scoreHeaderCell" text="EVENT."     preferredWidth="58" />
+        <Text class="scoreHeaderCell" text="CIV."       preferredWidth="54" />
+        <Text class="scoreHeaderCell" text="TOTAL"      preferredWidth="66" color="#F0D28C" />
+      </HorizontalLayout>
+    </Panel>
+
+    <!-- Filas de jugadores (4 colores fijos, ordenados dinámicamente por VP) -->
+    <VerticalLayout spacing="4" childForceExpandHeight="false">
+      <Panel id="scoreRow_1" preferredHeight="36" color="#261C14E6">
+        <HorizontalLayout padding="6 6 2 2" spacing="4" childForceExpandWidth="false">
+          <Text id="scoreRank_1"       class="scoreNumCell" text="-" fontStyle="Bold" preferredWidth="42" />
+          <Text id="scorePlayer_1"     class="scoreNumCell" text="-" fontStyle="Bold" alignment="MiddleLeft" flexibleWidth="1" />
+          <Text id="scoreCities_1"     class="scoreNumCell" text="0" preferredWidth="58" />
+          <Text id="scoreAdvances_1"   class="scoreNumCell" text="0" preferredWidth="58" />
+          <Text id="scoreObjectives_1" class="scoreNumCell" text="0" preferredWidth="54" />
+          <Text id="scoreWonders_1"    class="scoreNumCell" text="0" preferredWidth="62" />
+          <Text id="scoreEvents_1"     class="scoreNumCell" text="0" preferredWidth="58" />
+          <Text id="scoreCiv_1"        class="scoreNumCell" text="0" preferredWidth="54" />
+          <Text id="scoreTotal_1"      class="scoreNumCell" text="0" fontSize="14" fontStyle="Bold" preferredWidth="66" />
+        </HorizontalLayout>
+      </Panel>
+
+      <Panel id="scoreRow_2" preferredHeight="36" color="#1C140EE6">
+        <HorizontalLayout padding="6 6 2 2" spacing="4" childForceExpandWidth="false">
+          <Text id="scoreRank_2"       class="scoreNumCell" text="-" fontStyle="Bold" preferredWidth="42" />
+          <Text id="scorePlayer_2"     class="scoreNumCell" text="-" fontStyle="Bold" alignment="MiddleLeft" flexibleWidth="1" />
+          <Text id="scoreCities_2"     class="scoreNumCell" text="0" preferredWidth="58" />
+          <Text id="scoreAdvances_2"   class="scoreNumCell" text="0" preferredWidth="58" />
+          <Text id="scoreObjectives_2" class="scoreNumCell" text="0" preferredWidth="54" />
+          <Text id="scoreWonders_2"    class="scoreNumCell" text="0" preferredWidth="62" />
+          <Text id="scoreEvents_2"     class="scoreNumCell" text="0" preferredWidth="58" />
+          <Text id="scoreCiv_2"        class="scoreNumCell" text="0" preferredWidth="54" />
+          <Text id="scoreTotal_2"      class="scoreNumCell" text="0" fontSize="14" fontStyle="Bold" preferredWidth="66" />
+        </HorizontalLayout>
+      </Panel>
+
+      <Panel id="scoreRow_3" preferredHeight="36" color="#261C14E6">
+        <HorizontalLayout padding="6 6 2 2" spacing="4" childForceExpandWidth="false">
+          <Text id="scoreRank_3"       class="scoreNumCell" text="-" fontStyle="Bold" preferredWidth="42" />
+          <Text id="scorePlayer_3"     class="scoreNumCell" text="-" fontStyle="Bold" alignment="MiddleLeft" flexibleWidth="1" />
+          <Text id="scoreCities_3"     class="scoreNumCell" text="0" preferredWidth="58" />
+          <Text id="scoreAdvances_3"   class="scoreNumCell" text="0" preferredWidth="58" />
+          <Text id="scoreObjectives_3" class="scoreNumCell" text="0" preferredWidth="54" />
+          <Text id="scoreWonders_3"    class="scoreNumCell" text="0" preferredWidth="62" />
+          <Text id="scoreEvents_3"     class="scoreNumCell" text="0" preferredWidth="58" />
+          <Text id="scoreCiv_3"        class="scoreNumCell" text="0" preferredWidth="54" />
+          <Text id="scoreTotal_3"      class="scoreNumCell" text="0" fontSize="14" fontStyle="Bold" preferredWidth="66" />
+        </HorizontalLayout>
+      </Panel>
+
+      <Panel id="scoreRow_4" preferredHeight="36" color="#1C140EE6">
+        <HorizontalLayout padding="6 6 2 2" spacing="4" childForceExpandWidth="false">
+          <Text id="scoreRank_4"       class="scoreNumCell" text="-" fontStyle="Bold" preferredWidth="42" />
+          <Text id="scorePlayer_4"     class="scoreNumCell" text="-" fontStyle="Bold" alignment="MiddleLeft" flexibleWidth="1" />
+          <Text id="scoreCities_4"     class="scoreNumCell" text="0" preferredWidth="58" />
+          <Text id="scoreAdvances_4"   class="scoreNumCell" text="0" preferredWidth="58" />
+          <Text id="scoreObjectives_4" class="scoreNumCell" text="0" preferredWidth="54" />
+          <Text id="scoreWonders_4"    class="scoreNumCell" text="0" preferredWidth="62" />
+          <Text id="scoreEvents_4"     class="scoreNumCell" text="0" preferredWidth="58" />
+          <Text id="scoreCiv_4"        class="scoreNumCell" text="0" preferredWidth="54" />
+          <Text id="scoreTotal_4"      class="scoreNumCell" text="0" fontSize="14" fontStyle="Bold" preferredWidth="66" />
+        </HorizontalLayout>
+      </Panel>
+    </VerticalLayout>
+
+    <!-- Banner de advertencias (ej. maravillas apiladas en mazo) -->
+    <Panel
+      id="scoreWarningBox"
+      active="false"
+      preferredHeight="56"
+      color="#4A2312EE"
+      outline="#D97724"
+      outlineSize="1 -1"
+    >
+      <VerticalLayout padding="8 8 6 6">
+        <Text
+          id="scoreWarningText"
+          text=""
+          fontSize="12"
+          color="#FFD59E"
+          alignment="MiddleLeft"
+          horizontalOverflow="Wrap"
+          verticalOverflow="Overflow"
+        />
+      </VerticalLayout>
+    </Panel>
 
   </VerticalLayout>
 </Panel>

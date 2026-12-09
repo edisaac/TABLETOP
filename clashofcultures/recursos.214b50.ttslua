@@ -1,0 +1,682 @@
+--[[
+================================================================================
+  TARJETA DE RECURSOS - CLASH OF CULTURES (Calibrada para Custom Tile 756x1024)
+  Archivo: tarjeta_recursos.lua
+================================================================================
+  CONFIGURACIÓN EN TTS:
+    1. Sube la imagen de la tarjeta a un Custom Tile (Box / Square).
+    2. Pega este script en clic derecho -> Scripting -> Scripting Editor
+       y pulsa "Save & Play".
+    3. Asigna el Tag de color del jugador al Tile ("Red", "Yellow", "Blue",
+       "Green" o "White").
+    4. Para los demás jugadores, clona (Ctrl+C / Ctrl+V) y solo cambia el Tag
+       de color (luego clic derecho -> "Actualizar Color").
+
+  CONTROLES:
+    - Botones "-" y "+": restan o suman 1 al cambio pendiente.
+    - Botones superiores (1 Acción, 2 Acción, 3 Acción, + Extra, + Gratis):
+      Confirman los cambios pendientes, guardan en onSave y anuncian la acción
+      y el resumen de recursos en el chat.
+================================================================================
+]]
+
+-- =============================================================================
+-- CONFIGURACIÓN CALIBRADA A LA IMAGEN (756 x 1024 px)
+-- =============================================================================
+local CONFIG = {
+  VALID_COLORS = { "Red", "Yellow", "Blue", "Green" },
+
+  -- Altura local mínima sobre el Custom Tile (se ajusta sola si el tile es más grueso)
+  BTN_Y        = 0.25,
+  BTN_SCALE    = { 0.5, 0.5, 0.5 },
+
+  -- Coordenadas X locales exactas de las 4 columnas derechas de la tabla
+  X_VALUE      = 0.149, -- Columna del valor actual
+  X_MINUS      = 0.283, -- Botón "-"
+  X_PLUS       = 0.416, -- Botón "+"
+  X_DELTA      = 0.549, -- Columna del cambio pendiente
+
+  -- Coordenadas Z locales exactas del centro de cada una de las 7 filas
+  ROW_Z = {
+    -0.654, -- 1. Comida
+    -0.434, -- 2. Madera
+    -0.209, -- 3. Roca
+     0.021, -- 4. Oro
+     0.252, -- 5. Ideas
+     0.488, -- 6. Felicidad
+     0.724, -- 7. Cultura
+  },
+
+  -- 5 botones circulares de acción en la parte superior
+  ACTION_BUTTONS = {
+    { label = "Acción 1",      tooltip = "Elegir Acción 1",      pos = { -0.398, -0.893 }, menu = "normal", trackUsed = true  },
+    { label = "Acción 2",      tooltip = "Elegir Acción 2",      pos = { -0.213, -0.893 }, menu = "normal", trackUsed = true  },
+    { label = "Acción 3",      tooltip = "Elegir Acción 3",      pos = { -0.027, -0.893 }, menu = "normal", trackUsed = true  },
+    { label = "Acción Extra",  tooltip = "Elegir Acción Extra",  pos = {  0.231, -0.893 }, menu = "normal", isExtra   = true  },
+    { label = "Acción Gratis", tooltip = "Elegir Acción Gratis", pos = {  0.417, -0.893 }, menu = "free",   isFree    = true  },
+  },
+  ACTION_BTN_SIZE = 155,
+
+  -- Menú desplegable de selección de acción (sobre el cuerpo de la tarjeta)
+  MENU_START_Z    = -0.685,
+  MENU_STEP_Z     =  0.158,
+  MENU_BTN_WIDTH  = 1150,
+  MENU_BTN_HEIGHT =  122,
+
+  -- Marcador de color del jugador (abajo al medio)
+  COLOR_BADGE_POS  = { 0.000, 0.873 },
+  COLOR_BADGE_SIZE = { 180, 70 },
+
+  -- Colores acordes al estilo pergamino y madera de la tarjeta
+  COLOR_INK          = { 0.18, 0.12, 0.07 },
+  COLOR_POSITIVE     = { 0.08, 0.45, 0.18 }, -- Verde oscuro sobre pergamino
+  COLOR_NEGATIVE     = { 0.72, 0.10, 0.10 }, -- Rojo oscuro sobre pergamino
+  COLOR_BTN_BG       = { 0.42, 0.27, 0.16 }, -- Marrón madera para botones "-" y "+"
+  COLOR_BTN_HOVER    = { 0.54, 0.36, 0.22 },
+  COLOR_BTN_PRESS    = { 0.30, 0.19, 0.11 },
+  COLOR_BTN_TEXT     = { 0.96, 0.91, 0.80 },
+  COLOR_USED_BG      = { 0.12, 0.08, 0.05, 0.74 },
+  COLOR_USED_HOVER   = { 0.24, 0.15, 0.10, 0.82 },
+  COLOR_USED_TEXT    = { 0.96, 0.82, 0.48 },
+  COLOR_ACTIVE_BG    = { 0.85, 0.65, 0.15, 0.45 },
+  COLOR_TRANSPARENT  = { 0, 0, 0, 0 },
+  COLOR_HOVER        = { 1, 1, 1, 0.20 },
+  COLOR_PRESS        = { 0, 0, 0, 0.25 },
+}
+
+-- Acciones posibles de Clash of Cultures (según la tarjeta de referencia)
+local ACTION_CHOICES = {
+  { label = "Avance",                chat = "Avance",                               tooltip = "Paga 2 de Comida, Ideas u Oro" },
+  { label = "Fundar ciudad",         chat = "Fundar ciudad",                        tooltip = "Retira 1 Colono de un espacio no Yermo" },
+  { label = "Activar: Reclutar",     chat = "Activar ciudad (Reclutar Unidades)",   tooltip = "Activar ciudad: Reclutar Unidades" },
+  { label = "Activar: Recolectar",   chat = "Activar ciudad (Recolectar recursos)", tooltip = "Activar ciudad: Recolectar recursos" },
+  { label = "Activar: Construir",    chat = "Activar ciudad (Construir Edificio)",  tooltip = "Activar ciudad: Construir un Edificio" },
+  { label = "Mover",                 chat = "Mover",                                tooltip = "Mover hasta 3 Unidades o grupos de Unidades diferentes" },
+  { label = "Incrementar Felicidad", chat = "Incrementar Felicidad",                tooltip = "Paga tantas fichas de Felicidad como el tamaño de la ciudad" },
+  { label = "Influencia cultural",   chat = "Influencia cultural",                  tooltip = "Usa fichas de Cultura para reforzar el alcance o la tirada; solo 1 éxito por turno" },
+  { label = "Impuestos",             chat = "Impuestos",                            tooltip = "Acción de Impuestos" },
+  { label = "Asesinato",             chat = "Asesinato",                            tooltip = "Acción de Asesinato" },
+}
+
+-- Acciones gratuitas del tablero de avances
+local FREE_ACTION_CHOICES = {
+  { label = "Trueque",            chat = "Trueque",            tooltip = "Descarta 1 carta a cambio de 1 de Oro o Cultura" },
+  { label = "Artes",              chat = "Artes",              tooltip = "Paga 1 Cultura para realizar una Acción de Influencia cultural" },
+  { label = "Teatro y música",    chat = "Teatro y música",    tooltip = "Intercambia 1 Felicidad por 1 Cultura, o viceversa" },
+  { label = "Votaciones",         chat = "Votaciones",         tooltip = "Paga 1 Felicidad para realizar una Acción de Incrementar Felicidad" },
+  { label = "Libertad económica", chat = "Libertad económica", tooltip = "Paga 1 Felicidad para Recolectar (única Recolección del turno)" },
+  { label = "Poder absoluto",     chat = "Poder absoluto",     tooltip = "Paga 2 Felicidad para realizar una Acción adicional" },
+  { label = "Trabajo forzado",    chat = "Trabajo forzado",    tooltip = "Paga 1 Felicidad para considerar ciudades enfadadas como neutrales este turno" },
+  { label = "Otra acción gratis", chat = "Otra acción gratis", tooltip = "Carta de Acción, Evento o habilidad especial" },
+}
+
+local RESOURCES = {
+  "Comida",
+  "Madera",
+  "Roca",
+  "Oro",
+  "Ideas",
+  "Felicidad",
+  "Cultura",
+}
+
+local SHORT_NAMES = {
+  Comida    = "Com",
+  Madera    = "Mad",
+  Roca      = "Roc",
+  Oro       = "Oro",
+  Ideas     = "Ide",
+  Felicidad = "Fel",
+  Cultura   = "Cul",
+}
+
+-- Tope máximo por recurso (fácil de ajustar por fila)
+local MAX_LIMITS = {
+  Comida    = 7,
+  Madera    = 7,
+  Roca      = 7,
+  Oro       = 7,
+  Ideas     = 7,
+  Felicidad = 99,
+  Cultura   = 99,
+}
+
+-- Valores iniciales al comenzar la partida
+local INITIAL_VALUES = {
+  Comida    = 2,
+  Madera    = 0,
+  Roca      = 0,
+  Oro       = 0,
+  Ideas     = 0,
+  Felicidad = 0,
+  Cultura   = 0,
+}
+
+-- =============================================================================
+-- ESTADO INTERNO
+-- =============================================================================
+local ownerColor       = nil
+local current          = {}
+local pending          = {}
+local usedActions      = {} -- [1..3] = nombre de la acción realizada (o nil si no usada)
+local extraCount       = 0  -- contador de acciones extra en el turno (se anuncian a partir de 4)
+local activeActionSlot = nil -- índice 1..5 cuando el selector de acciones está abierto
+
+for _, res in ipairs(RESOURCES) do
+  current[res] = INITIAL_VALUES[res] or 0
+  pending[res] = 0
+end
+
+local btnIndex = {
+  colorBadge = nil,
+  value      = {},
+  delta      = {},
+}
+
+-- =============================================================================
+-- FUNCIONES AUXILIARES
+-- =============================================================================
+
+local function detectOwnerColor()
+  for _, color in ipairs(CONFIG.VALID_COLORS) do
+    if self.hasTag(color) then
+      return color
+    end
+  end
+  return nil
+end
+
+local function getDisplayPlayerName()
+  if ownerColor and Player[ownerColor] and Player[ownerColor].seated and Player[ownerColor].steam_name ~= "" then
+    return Player[ownerColor].steam_name
+  end
+  return ""
+end
+
+local function getBadgeTooltip()
+  local name = getDisplayPlayerName()
+  if name ~= "" then
+    return "Jugador: " .. name
+  end
+  return "Jugador: " .. (ownerColor or "Sin color")
+end
+
+-- =============================================================================
+-- INTERFAZ 3D SUPERPUESTA AL ARTE DEL TILE
+-- =============================================================================
+
+local function refreshUI()
+  if btnIndex.colorBadge ~= nil then
+    local badgeColor = ownerColor and stringColorToRGB(ownerColor) or { 0.5, 0.5, 0.5 }
+    self.editButton({
+      index       = btnIndex.colorBadge,
+      color       = badgeColor,
+      hover_color = badgeColor,
+      press_color = badgeColor,
+      tooltip     = getBadgeTooltip(),
+    })
+  end
+
+  for _, res in ipairs(RESOURCES) do
+    if btnIndex.value[res] ~= nil then
+      self.editButton({
+        index = btnIndex.value[res],
+        label = tostring(current[res]),
+      })
+    end
+
+    if btnIndex.delta[res] ~= nil then
+      local d   = pending[res]
+      local txt = ""
+      local col = CONFIG.COLOR_INK
+      if d > 0 then
+        txt = "+" .. d
+        col = CONFIG.COLOR_POSITIVE
+      elseif d < 0 then
+        txt = tostring(d)
+        col = CONFIG.COLOR_NEGATIVE
+      end
+
+      self.editButton({
+        index      = btnIndex.delta[res],
+        label      = txt,
+        font_color = col,
+      })
+    end
+  end
+end
+
+local function getButtonY()
+  local bounds = self.getBoundsNormalized()
+  local scaleY = math.max(self.getScale().y, 0.001)
+  local topY   = (bounds.size.y * 0.5) / scaleY + 0.05
+  return math.max(CONFIG.BTN_Y, topY)
+end
+
+local function buildUI()
+  self.clearButtons()
+  btnIndex.colorBadge = nil
+  btnIndex.value      = {}
+  btnIndex.delta      = {}
+
+  local nextIdx = 0
+  local btnY    = getButtonY()
+
+  local function addBtn(params)
+    self.createButton(params)
+    local assigned = nextIdx
+    nextIdx = nextIdx + 1
+    return assigned
+  end
+
+  -- Marcador de color del jugador (abajo al medio)
+  local badgeColor = ownerColor and stringColorToRGB(ownerColor) or { 0.5, 0.5, 0.5 }
+  btnIndex.colorBadge = addBtn({
+    click_function = "noop",
+    function_owner = self,
+    label          = "",
+    tooltip        = getBadgeTooltip(),
+    position       = { CONFIG.COLOR_BADGE_POS[1], btnY, CONFIG.COLOR_BADGE_POS[2] },
+    scale          = CONFIG.BTN_SCALE,
+    width          = CONFIG.COLOR_BADGE_SIZE[1],
+    height         = CONFIG.COLOR_BADGE_SIZE[2],
+    color          = badgeColor,
+    hover_color    = badgeColor,
+    press_color    = badgeColor,
+  })
+
+  -- 5 botones circulares de acción en la parte superior
+  for i, act in ipairs(CONFIG.ACTION_BUTTONS) do
+    local isUsed   = act.trackUsed and (usedActions[i] ~= nil)
+    local isActive = (activeActionSlot == i)
+
+    local lbl   = ""
+    local tip   = act.tooltip
+    local bg    = CONFIG.COLOR_TRANSPARENT
+    local hov   = CONFIG.COLOR_HOVER
+    local prs   = CONFIG.COLOR_PRESS
+    local fcol  = CONFIG.COLOR_USED_TEXT
+
+    if isUsed then
+      lbl = "X"
+      tip = act.label .. " usada: " .. usedActions[i] .. " (clic para desmarcar)"
+      bg  = CONFIG.COLOR_USED_BG
+      hov = CONFIG.COLOR_USED_HOVER
+      prs = CONFIG.COLOR_USED_BG
+    elseif isActive then
+      tip = "Cerrar selector de " .. act.label
+      bg  = CONFIG.COLOR_ACTIVE_BG
+      hov = CONFIG.COLOR_ACTIVE_BG
+    elseif act.isExtra and extraCount > 0 then
+      lbl = tostring(3 + extraCount)
+      tip = "Acción Extra (siguiente: Acción " .. (4 + extraCount) .. ")"
+      bg  = CONFIG.COLOR_USED_BG
+      hov = CONFIG.COLOR_USED_HOVER
+      prs = CONFIG.COLOR_USED_BG
+    elseif act.isExtra then
+      tip = "Elegir Acción Extra (Acción 4)"
+    end
+
+    addBtn({
+      click_function = "onAction_" .. i,
+      function_owner = self,
+      label          = lbl,
+      tooltip        = tip,
+      position       = { act.pos[1], btnY, act.pos[2] },
+      scale          = CONFIG.BTN_SCALE,
+      width          = CONFIG.ACTION_BTN_SIZE,
+      height         = CONFIG.ACTION_BTN_SIZE,
+      font_size      = 110,
+      font_color     = fcol,
+      color          = bg,
+      hover_color    = hov,
+      press_color    = prs,
+    })
+  end
+
+  if activeActionSlot ~= nil then
+    -- Menú de selección de acción sobre el cuerpo de la tarjeta
+    local act     = CONFIG.ACTION_BUTTONS[activeActionSlot]
+    local choices = (act.menu == "free") and FREE_ACTION_CHOICES or ACTION_CHOICES
+    local prefix  = (act.menu == "free") and "onSelectFreeAction_" or "onSelectAction_"
+    local menuY   = btnY + 0.04
+
+    for idx, choice in ipairs(choices) do
+      local z = CONFIG.MENU_START_Z + (idx - 1) * CONFIG.MENU_STEP_Z
+      addBtn({
+        click_function = prefix .. idx,
+        function_owner = self,
+        label          = choice.label,
+        tooltip        = choice.tooltip,
+        position       = { 0, menuY, z },
+        scale          = CONFIG.BTN_SCALE,
+        width          = CONFIG.MENU_BTN_WIDTH,
+        height         = CONFIG.MENU_BTN_HEIGHT,
+        font_size      = 68,
+        color          = CONFIG.COLOR_BTN_BG,
+        hover_color    = CONFIG.COLOR_BTN_HOVER,
+        press_color    = CONFIG.COLOR_BTN_PRESS,
+        font_color     = CONFIG.COLOR_BTN_TEXT,
+      })
+    end
+  else
+    -- 7 filas de recursos alineadas con la tabla de la imagen
+    for i, res in ipairs(RESOURCES) do
+      local z = CONFIG.ROW_Z[i]
+
+      -- Número del valor actual (sin fondo, deja ver la textura de pergamino)
+      btnIndex.value[res] = addBtn({
+        click_function = "noop",
+        function_owner = self,
+        label          = "0",
+        position       = { CONFIG.X_VALUE, btnY, z },
+        scale          = CONFIG.BTN_SCALE,
+        width          = 0,
+        height         = 0,
+        font_size      = 105,
+        font_color     = CONFIG.COLOR_INK,
+      })
+
+      -- Botón visible "-"
+      addBtn({
+        click_function = "onMinus_" .. i,
+        function_owner = self,
+        label          = "-",
+        tooltip        = res .. " -",
+        position       = { CONFIG.X_MINUS, btnY, z },
+        scale          = CONFIG.BTN_SCALE,
+        width          = 95,
+        height         = 95,
+        font_size      = 95,
+        color          = CONFIG.COLOR_BTN_BG,
+        hover_color    = CONFIG.COLOR_BTN_HOVER,
+        press_color    = CONFIG.COLOR_BTN_PRESS,
+        font_color     = CONFIG.COLOR_BTN_TEXT,
+      })
+
+      -- Botón visible "+"
+      addBtn({
+        click_function = "onPlus_" .. i,
+        function_owner = self,
+        label          = "+",
+        tooltip        = res .. " +",
+        position       = { CONFIG.X_PLUS, btnY, z },
+        scale          = CONFIG.BTN_SCALE,
+        width          = 95,
+        height         = 95,
+        font_size      = 95,
+        color          = CONFIG.COLOR_BTN_BG,
+        hover_color    = CONFIG.COLOR_BTN_HOVER,
+        press_color    = CONFIG.COLOR_BTN_PRESS,
+        font_color     = CONFIG.COLOR_BTN_TEXT,
+      })
+
+      -- Número del cambio pendiente (sin fondo, sobre el pergamino)
+      btnIndex.delta[res] = addBtn({
+        click_function = "noop",
+        function_owner = self,
+        label          = "",
+        position       = { CONFIG.X_DELTA, btnY, z },
+        scale          = CONFIG.BTN_SCALE,
+        width          = 0,
+        height         = 0,
+        font_size      = 95,
+        font_color     = CONFIG.COLOR_INK,
+      })
+    end
+  end
+
+  refreshUI()
+end
+
+-- =============================================================================
+-- LÓGICA DE STAGING + COMMIT
+-- =============================================================================
+
+function noop() end
+
+local function adjustPending(resIndex, sign)
+  local res      = RESOURCES[resIndex]
+  local maxCap   = MAX_LIMITS[res] or 7
+  local proposed = current[res] + pending[res] + sign
+  local clamped  = math.max(0, math.min(maxCap, proposed))
+
+  pending[res] = clamped - current[res]
+  refreshUI()
+end
+
+for i = 1, #RESOURCES do
+  _G["onMinus_" .. i] = function()
+    adjustPending(i, -1)
+  end
+  _G["onPlus_" .. i] = function()
+    adjustPending(i, 1)
+  end
+end
+
+local MAIN_RESOURCES  = { "Comida", "Madera", "Roca", "Oro", "Ideas" }
+local EXTRA_RESOURCES = { "Felicidad", "Cultura" }
+
+local function getMainTotal()
+  local total = 0
+  for _, res in ipairs(MAIN_RESOURCES) do
+    total = total + (current[res] or 0)
+  end
+  return total
+end
+
+local function formatFullSummary()
+  local mainParts = {}
+  for _, res in ipairs(MAIN_RESOURCES) do
+    table.insert(mainParts, string.format("%s: %d", SHORT_NAMES[res] or res, current[res] or 0))
+  end
+  local extraParts = {}
+  for _, res in ipairs(EXTRA_RESOURCES) do
+    table.insert(extraParts, string.format("%s: %d", SHORT_NAMES[res] or res, current[res] or 0))
+  end
+  return table.concat(mainParts, " | ")
+    .. string.format(" (Tot: %d)  ||  ", getMainTotal())
+    .. table.concat(extraParts, " | ")
+end
+
+IS_RESOURCE_CARD = true
+
+function getResourceSummary()
+  return formatFullSummary()
+end
+
+function resetTurnActions()
+  ownerColor       = detectOwnerColor()
+  usedActions      = {}
+  extraCount       = 0
+  activeActionSlot = nil
+  buildUI()
+end
+
+local function pushGlobalLog(text)
+  if Global and Global.call then
+    pcall(function()
+      Global.call("addActionLog", {
+        color  = ownerColor or "White",
+        player = getDisplayPlayerName(),
+        text   = text,
+      })
+    end)
+  end
+end
+
+function onApply(actionLabel)
+  ownerColor = detectOwnerColor()
+
+  local hasChanges = false
+  local changes    = {}
+
+  for _, res in ipairs(RESOURCES) do
+    local delta  = pending[res]
+    local maxCap = MAX_LIMITS[res] or 7
+
+    if delta ~= 0 then
+      local oldVal    = current[res]
+      local newVal    = math.max(0, math.min(maxCap, oldVal + delta))
+      local realDelta = newVal - oldVal
+
+      current[res] = newVal
+      pending[res] = 0
+
+      if realDelta ~= 0 then
+        hasChanges = true
+        local signStr = (realDelta > 0) and ("+" .. realDelta) or tostring(realDelta)
+        table.insert(changes, string.format("%s: %d→%d (%s)", res, oldVal, newVal, signStr))
+      end
+    end
+  end
+
+  refreshUI()
+
+  if not hasChanges and not actionLabel then
+    return
+  end
+
+  local body = actionLabel or "Ajuste"
+  if hasChanges then
+    body = body .. " | " .. table.concat(changes, ", ") .. string.format(" | Total: %d", getMainTotal())
+  end
+
+  local name    = getDisplayPlayerName()
+  local chatMsg = (name ~= "") and ("[" .. name .. "] " .. body) or body
+  local tint    = ownerColor and stringColorToRGB(ownerColor) or { 1, 1, 1 }
+  printToAll(chatMsg, tint)
+  pushGlobalLog(body)
+end
+
+for i, act in ipairs(CONFIG.ACTION_BUTTONS) do
+  _G["onAction_" .. i] = function()
+    if act.trackUsed and usedActions[i] ~= nil then
+      -- Si ya estaba usada, desmarcarla, aplicar cambios pendientes y avisar
+      local removed = usedActions[i]
+      usedActions[i] = nil
+      if activeActionSlot == i then
+        activeActionSlot = nil
+      end
+      buildUI()
+
+      onApply("Se quitó " .. act.label .. ": " .. removed)
+      return
+    end
+
+    -- Abrir o cerrar el selector de acciones para este botón
+    if activeActionSlot == i then
+      activeActionSlot = nil
+    else
+      activeActionSlot = i
+    end
+    buildUI()
+  end
+end
+
+for idx, choice in ipairs(ACTION_CHOICES) do
+  _G["onSelectAction_" .. idx] = function()
+    local slot = activeActionSlot
+    if slot == nil then return end
+
+    local act   = CONFIG.ACTION_BUTTONS[slot]
+    local title = act.label .. ": " .. choice.chat
+
+    if act.trackUsed then
+      usedActions[slot] = choice.chat
+    elseif act.isExtra then
+      extraCount = extraCount + 1
+      title = "Acción " .. (3 + extraCount) .. " (Extra): " .. choice.chat
+    end
+
+    activeActionSlot = nil
+    buildUI()
+    onApply(title)
+  end
+end
+
+for idx, choice in ipairs(FREE_ACTION_CHOICES) do
+  _G["onSelectFreeAction_" .. idx] = function()
+    local slot = activeActionSlot
+    if slot == nil then return end
+
+    local act = CONFIG.ACTION_BUTTONS[slot]
+    activeActionSlot = nil
+    buildUI()
+    onApply(act.label .. ": " .. choice.chat)
+  end
+end
+
+-- =============================================================================
+-- PERSISTENCIA Y CICLO DE VIDA (onSave / onLoad)
+-- =============================================================================
+
+function onSave()
+  local savedUsed = {}
+  for i = 1, #CONFIG.ACTION_BUTTONS do
+    if usedActions[i] ~= nil then
+      savedUsed[tostring(i)] = usedActions[i]
+    end
+  end
+  return JSON.encode({
+    current     = current,
+    usedActions = savedUsed,
+    extraCount  = extraCount,
+  })
+end
+
+function onLoad(saved_data)
+  ownerColor = detectOwnerColor()
+
+  if saved_data and saved_data ~= "" then
+    local ok, decoded = pcall(JSON.decode, saved_data)
+    if ok and type(decoded) == "table" then
+      if type(decoded.current) == "table" then
+        for _, res in ipairs(RESOURCES) do
+          if type(decoded.current[res]) == "number" then
+            local maxCap = MAX_LIMITS[res] or 7
+            current[res] = math.max(0, math.min(maxCap, decoded.current[res]))
+          end
+        end
+      end
+
+      if type(decoded.usedActions) == "table" then
+        for k, v in pairs(decoded.usedActions) do
+          local idx = tonumber(k)
+          if idx and type(v) == "string" then
+            usedActions[idx] = v
+          end
+        end
+      end
+
+      if type(decoded.extraCount) == "number" then
+        extraCount = math.max(0, math.floor(decoded.extraCount))
+      end
+    end
+  end
+
+  self.addContextMenuItem("Nuevo Turno", function()
+    usedActions      = {}
+    extraCount       = 0
+    activeActionSlot = nil
+    buildUI()
+  end)
+
+  self.addContextMenuItem("Actualizar Color", function()
+    ownerColor = detectOwnerColor()
+    refreshUI()
+  end)
+
+  self.addContextMenuItem("Reiniciar", function()
+    for _, res in ipairs(RESOURCES) do
+      current[res] = INITIAL_VALUES[res] or 0
+      pending[res] = 0
+    end
+    usedActions      = {}
+    extraCount       = 0
+    activeActionSlot = nil
+    buildUI()
+  end)
+
+  buildUI()
+end
