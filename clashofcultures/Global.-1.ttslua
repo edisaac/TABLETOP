@@ -258,12 +258,16 @@ local SCORE_CONFIG = {
     BLOCK = "Block",
   },
   TAGS = {
-    GOLD    = "Gold",
-    TOKEN   = "Token",
-    PORT    = "port",
-    CULTURE = "culture",
-    UNIT    = "unit",
+    GOLD              = "Gold",
+    TOKEN             = "Token",
+    PORT              = "port",
+    CULTURE           = "culture",
+    UNIT              = "unit",
+    CELTS             = "celts",
+    CELTS_CULTURE     = "celts_culture",
+    NON_CELTS_CULTURE = "non_celts_culture",
   },
+  CELTS_TOKEN_DESC = "Celtas +1",
   VP = {
     CITY                 = 1,
     ADVANCE              = 0.5,
@@ -466,8 +470,11 @@ end
 
 local CIV_SCORERS = {
   vikings = function(entry, civObjects, _mapObjects)
+    local OBJ = SCORE_CONFIG.OBJ_TYPE
     local count = countMatching(civObjects, function(obj)
       return obj.hasTag(entry.color)
+        and obj.type ~= OBJ.BLOCK
+        and obj.type ~= OBJ.CARD
     end)
     return count * SCORE_CONFIG.VP.CIV_VIKINGS_OBELISK
   end,
@@ -477,11 +484,25 @@ local CIV_SCORERS = {
     end)
     return count * SCORE_CONFIG.VP.CIV_PHOENICIA_PORT
   end,
-  celts = function(_entry, _civObjects, mapObjects)
-    local count = countMatching(mapObjects, function(obj)
-      return obj.hasTag(SCORE_CONFIG.TAGS.CULTURE)
+  celts = function(_entry, _civObjects, mapObjects, warnings)
+    local TAGS = SCORE_CONFIG.TAGS
+    local celtsCount = countMatching(mapObjects, function(obj)
+      return obj.hasTag(TAGS.CULTURE) and obj.hasTag(TAGS.CELTS_CULTURE)
     end)
-    return count * SCORE_CONFIG.VP.CIV_CELTS_CULTURE
+
+    local untaggedCount = countMatching(mapObjects, function(obj)
+      return obj.hasTag(TAGS.CULTURE)
+        and not obj.hasTag(TAGS.CELTS_CULTURE)
+        and not obj.hasTag(TAGS.NON_CELTS_CULTURE)
+    end)
+    if untaggedCount > 0 then
+      table.insert(warnings, string.format(
+        "⚠ Hay %d token(s) de cultura en el mapa sin dueño: levántalo(s) y suéltalo(s) de nuevo para asignarlo(s).",
+        untaggedCount
+      ))
+    end
+
+    return celtsCount * SCORE_CONFIG.VP.CIV_CELTS_CULTURE
   end,
   aztecs = function(_entry, civObjects, _mapObjects)
     local count = countMatching(civObjects, function(obj)
@@ -491,13 +512,13 @@ local CIV_SCORERS = {
   end,
 }
 
-local function scoreCivs(entries, civZones, mapObjects)
+local function scoreCivs(entries, civZones, mapObjects, warnings)
   for i, entry in ipairs(entries) do
     local civObjects = civZones[i] or {}
     for _, civCard in ipairs(civObjects) do
       for tag, scorer in pairs(CIV_SCORERS) do
         if civCard.hasTag(tag) then
-          entry.civ = entry.civ + scorer(entry, civObjects, mapObjects)
+          entry.civ = entry.civ + scorer(entry, civObjects, mapObjects, warnings)
           break
         end
       end
@@ -543,7 +564,7 @@ function calculateEndGameScores()
   scoreObjectives(entries, zones.objectives)
   scoreWonders(entries, zones.wonders, warnings)
   scoreEvents(entries, zones.events)
-  scoreCivs(entries, zones.civs, zones.map)
+  scoreCivs(entries, zones.civs, zones.map, warnings)
   finalizeAndRankScores(entries)
 
   return {
@@ -646,6 +667,115 @@ end
 
 function onRecalculateScore(_player)
   refreshScorePanel()
+end
+
+-- ── Asignación automática de tokens de cultura (Celtas vs. otros) ────────────
+
+local function isObjectInZone(obj, zoneGuid)
+  if not obj or type(zoneGuid) ~= "string" then return false end
+  for _, z in ipairs(obj.getZones() or {}) do
+    if z.getGUID() == zoneGuid then
+      return true
+    end
+  end
+  return false
+end
+
+local function playerHasCivTag(playerColor, civTag)
+  if type(playerColor) ~= "string" then return false end
+  for i, color in ipairs(SCORE_CONFIG.COLORS) do
+    if color == playerColor then
+      local civObjects = getZoneObjectsSafe(CIV_SORE_ZONES and CIV_SORE_ZONES[i])
+      for _, obj in ipairs(civObjects) do
+        if obj.hasTag(civTag) then
+          return true
+        end
+      end
+      return false
+    end
+  end
+  return false
+end
+
+local cultureOriginalTints = {}
+
+function onCultureLabelNoop()
+end
+
+local function applyCeltsTokenVisual(obj, playerColor)
+  local guid = obj.getGUID()
+  if not cultureOriginalTints[guid] then
+    cultureOriginalTints[guid] = obj.getColorTint() or { 1, 1, 1 }
+  end
+
+  local tint = stringColorToRGB(playerColor) or { 1, 1, 1 }
+  obj.setColorTint(tint)
+  obj.setDescription(SCORE_CONFIG.CELTS_TOKEN_DESC)
+
+  obj.clearButtons()
+  obj.createButton({
+    click_function = "onCultureLabelNoop",
+    function_owner = Global,
+    label          = SCORE_CONFIG.CELTS_TOKEN_DESC,
+    position       = { 0, 0.35, 0 },
+    rotation       = { 0, 0, 0 },
+    width          = 0,
+    height         = 0,
+    font_size      = 240,
+    font_color     = tint,
+  })
+end
+
+local function clearCultureOwnerTags(obj)
+  local TAGS = SCORE_CONFIG.TAGS
+  local wasCelts = obj.hasTag(TAGS.CELTS_CULTURE)
+  if wasCelts then
+    obj.removeTag(TAGS.CELTS_CULTURE)
+  end
+  if obj.hasTag(TAGS.NON_CELTS_CULTURE) then
+    obj.removeTag(TAGS.NON_CELTS_CULTURE)
+  end
+  if wasCelts or obj.getDescription() == SCORE_CONFIG.CELTS_TOKEN_DESC then
+    local guid = obj.getGUID()
+    obj.setColorTint(cultureOriginalTints[guid] or { 1, 1, 1 })
+    cultureOriginalTints[guid] = nil
+    obj.setDescription("")
+    obj.clearButtons()
+  end
+end
+
+local function tagCultureTokenOnDrop(playerColor, obj)
+  local TAGS = SCORE_CONFIG.TAGS
+  if not obj or obj.isDestroyed() or not obj.hasTag(TAGS.CULTURE) then return end
+  if not isObjectInZone(obj, MAP_ZONE) then return end
+
+  -- Si ya tiene dueño asignado en el mapa, no sobrescribir al acomodar la ficha
+  if obj.hasTag(TAGS.CELTS_CULTURE) or obj.hasTag(TAGS.NON_CELTS_CULTURE) then
+    return
+  end
+
+  if playerHasCivTag(playerColor, TAGS.CELTS) then
+    obj.addTag(TAGS.CELTS_CULTURE)
+    applyCeltsTokenVisual(obj, playerColor)
+  else
+    obj.addTag(TAGS.NON_CELTS_CULTURE)
+  end
+end
+
+function onObjectDrop(player_color, dropped_object)
+  if not dropped_object or not dropped_object.hasTag(SCORE_CONFIG.TAGS.CULTURE) then
+    return
+  end
+  -- Esperar brevemente a que la ficha asiente dentro de la zona del mapa
+  Wait.frames(function()
+    tagCultureTokenOnDrop(player_color, dropped_object)
+  end, 5)
+end
+
+function onObjectLeaveZone(zone, leave_object)
+  if not zone or zone.getGUID() ~= MAP_ZONE then return end
+  if not leave_object or not leave_object.hasTag(SCORE_CONFIG.TAGS.CULTURE) then return end
+  clearCultureOwnerTags(leave_object)
 end
 
 function onSave()
