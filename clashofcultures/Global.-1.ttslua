@@ -87,16 +87,24 @@ local function formatLogLineRichText(line)
   local escaped = escapeRichText(line.text)
 
   if kind == "summary" then
-    return string.format("<color=%s>%s</color>", hex, escaped)
+    local lead, rest = escaped:match("^(%s*▶%s*)(.+)$")
+    if not lead then
+      lead, rest = escaped:match("^(%s*◀%s*)(.+)$")
+    end
+    if lead and rest then
+      return string.format("<color=%s>%s</color><color=#E6DCC8>%s</color>", hex, lead, rest)
+    end
+    return string.format("<color=#E6DCC8>%s</color>", escaped)
   end
 
   local titlePart, changesPart = escaped:match("^(.-) — (.+)$")
   if titlePart and changesPart then
     local coloredChanges = changesPart
-      :gsub("(%s)(%+%d+)", "%1<color=#6EE787>%2</color>")
-      :gsub("(%s)(%-%d+)", "%1<color=#F27D7D>%2</color>")
+      :gsub("(%s)(%+%d+)", "%1<b><color=#4ADE80>%2</color></b>")
+      :gsub("(%s)(%-%d+)", "%1<b><color=#FF6B6B>%2</color></b>")
+      :gsub("(%([^%)]+%))", "<color=#C8BEB0>%1</color>")
     local formattedTitle = (kind == "undo") and titlePart or ("<b>" .. titlePart .. "</b>")
-    return string.format("<color=%s>%s — %s</color>", hex, formattedTitle, coloredChanges)
+    return string.format("<color=%s>%s</color><color=#F5EFE2> — %s</color>", hex, formattedTitle, coloredChanges)
   end
 
   if kind ~= "undo" then
