@@ -117,9 +117,9 @@ local CONFIG = {
 local ACTION_CHOICES = {
   -- Columna 1: Ciudades y economía
   { label = "Fundar",         chat = "Fundar ciudad",                        tooltip = "Retira 1 Colono de un espacio no Yermo",                                             col = 1, color = "green"   },
-  { label = "Recolectar",   chat = "Activar ciudad (Recolectar recursos)", tooltip = "Activar ciudad: Recolectar recursos",                                                col = 1, color = "amber"   },
-  { label = "Construir",    chat = "Activar ciudad (Construir Edificio)",  tooltip = "Activar ciudad: Construir un Edificio",                                              col = 1, color = "amber"   },
-  { label = "Reclutar",     chat = "Activar ciudad (Reclutar Unidades)",   tooltip = "Activar ciudad: Reclutar Unidades",                                                  col = 1, color = "amber"   },
+  { label = "Recolectar",   chat = "Recolectar recursos", tooltip = "Activar ciudad: Recolectar recursos",                                                col = 1, color = "amber"   },
+  { label = "Construir",    chat = "Construir Edificio",  tooltip = "Activar ciudad: Construir un Edificio",                                              col = 1, color = "amber"   },
+  { label = "Reclutar",     chat = "Reclutar Unidades",   tooltip = "Activar ciudad: Reclutar Unidades",                                                  col = 1, color = "amber"   },
   { label = "Impuestos",              chat = "Impuestos",                            tooltip = "Acción de Impuestos",                                                                col = 1, color = "gold"    },
   -- Columna 2: Desarrollo, mapa y sociedad
   { label = "Avance",                 chat = "Avance",                               tooltip = "Paga 2 de Comida, Ideas u Oro",                                                      col = 2, color = "blue"    },
@@ -128,7 +128,7 @@ local ACTION_CHOICES = {
   { label = "Influencia\ncultural",   chat = "Influencia cultural",                  tooltip = "Usa fichas de Cultura para reforzar el alcance o la tirada; solo 1 éxito por turno", col = 2, color = "purple"  },
   { label = "Asesinato",              chat = "Asesinato",                            tooltip = "Acción de Asesinato",                                                                col = 2, color = "crimson" },
   { label = "Otra acción",            chat = "Otra acción",                          tooltip = "Otra acción",                                                                        col = 2, color = "wood"    },
-} 
+}
 
 -- Acciones gratuitas del tablero de avances (solo indica col = 1 o 2 y color)
 local FREE_ACTION_CHOICES = {
@@ -572,19 +572,20 @@ function resetTurnActions()
   buildUI()
 end
 
-local function pushGlobalLog(text)
+local function pushGlobalLog(text, kind)
   if Global and Global.call then
     pcall(function()
       Global.call("addActionLog", {
         color  = ownerColor or "White",
         player = getDisplayPlayerName(),
         text   = text,
+        kind   = kind or "normal",
       })
     end)
   end
 end
 
-function onApply(actionLabel)
+function onApply(actionLabel, actionKind)
   ownerColor = detectOwnerColor()
 
   local hasChanges = false
@@ -604,8 +605,9 @@ function onApply(actionLabel)
 
       if realDelta ~= 0 then
         hasChanges = true
-        local signStr = (realDelta > 0) and ("+" .. realDelta) or tostring(realDelta)
-        table.insert(changes, string.format("%s: %d→%d (%s)", res, oldVal, newVal, signStr))
+        local shortName = SHORT_NAMES[res] or res
+        local signStr   = (realDelta > 0) and ("+" .. realDelta) or tostring(realDelta)
+        table.insert(changes, string.format("%s %s (%d→%d)", shortName, signStr, oldVal, newVal))
       end
     end
   end
@@ -618,14 +620,14 @@ function onApply(actionLabel)
 
   local body = actionLabel or "Ajuste"
   if hasChanges then
-    body = body .. " | " .. table.concat(changes, ", ") .. string.format(" | Total: %d", getMainTotal())
+    body = body .. " — " .. table.concat(changes, ", ")
   end
 
   local name    = getDisplayPlayerName()
   local chatMsg = (name ~= "") and ("[" .. name .. "] " .. body) or body
   local tint    = ownerColor and stringColorToRGB(ownerColor) or { 1, 1, 1 }
   printToAll(chatMsg, tint)
-  pushGlobalLog(body)
+  pushGlobalLog(body, actionKind)
 end
 
 function onCloseActionMenu()
@@ -646,7 +648,7 @@ for i, act in ipairs(CONFIG.ACTION_BUTTONS) do
       end
       buildUI()
 
-      onApply("Se quitó " .. act.label .. ": " .. removed)
+      onApply("Se quitó " .. act.label .. ": " .. removed, "undo")
       return
     end
 
@@ -667,17 +669,19 @@ for idx, choice in ipairs(ACTION_CHOICES) do
 
     local act   = CONFIG.ACTION_BUTTONS[slot]
     local title = act.label .. ": " .. choice.chat
+    local kind  = "normal"
 
     if act.trackUsed then
       usedActions[slot] = choice.chat
     elseif act.isExtra then
       extraCount = extraCount + 1
       title = "Acción " .. (3 + extraCount) .. " (Extra): " .. choice.chat
+      kind  = "special"
     end
 
     activeActionSlot = nil
     buildUI()
-    onApply(title)
+    onApply(title, kind)
   end
 end
 
@@ -689,7 +693,7 @@ for idx, choice in ipairs(FREE_ACTION_CHOICES) do
     local act = CONFIG.ACTION_BUTTONS[slot]
     activeActionSlot = nil
     buildUI()
-    onApply(act.label .. ": " .. choice.chat)
+    onApply(act.label .. ": " .. choice.chat, "special")
   end
 end
 

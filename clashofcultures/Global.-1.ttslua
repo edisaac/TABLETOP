@@ -81,6 +81,30 @@ local function refreshLogFilterButtons()
   end
 end
 
+local function formatLogLineRichText(line)
+  local kind    = line.kind or "normal"
+  local hex     = (kind == "undo") and "#A89F91" or (LOG_HEX_COLORS[line.color] or "#EFE4CF")
+  local escaped = escapeRichText(line.text)
+
+  if kind == "summary" then
+    return string.format("<color=%s>%s</color>", hex, escaped)
+  end
+
+  local titlePart, changesPart = escaped:match("^(.-) — (.+)$")
+  if titlePart and changesPart then
+    local coloredChanges = changesPart
+      :gsub("(%s)(%+%d+)", "%1<color=#6EE787>%2</color>")
+      :gsub("(%s)(%-%d+)", "%1<color=#F27D7D>%2</color>")
+    local formattedTitle = (kind == "undo") and titlePart or ("<b>" .. titlePart .. "</b>")
+    return string.format("<color=%s>%s — %s</color>", hex, formattedTitle, coloredChanges)
+  end
+
+  if kind ~= "undo" then
+    return string.format("<color=%s><b>%s</b></color>", hex, escaped)
+  end
+  return string.format("<color=%s>%s</color>", hex, escaped)
+end
+
 local function refreshLogPanel()
   local out   = {}
   local count = 0
@@ -94,8 +118,9 @@ local function refreshLogPanel()
       for _, entry in ipairs(block.lines) do
         local lineText  = type(entry) == "table" and entry.text  or tostring(entry)
         local lineColor = type(entry) == "table" and entry.color or block.color
+        local lineKind  = type(entry) == "table" and entry.kind  or "normal"
         if activeLogFilter == "All" or lineColor == activeLogFilter then
-          table.insert(matchingLines, { text = lineText, color = lineColor })
+          table.insert(matchingLines, { text = lineText, color = lineColor, kind = lineKind })
         end
       end
     end
@@ -110,8 +135,7 @@ local function refreshLogPanel()
       table.insert(out, string.format("<color=%s><b>%s</b></color>", blockHex, escapeRichText(block.header)))
 
       for _, line in ipairs(matchingLines) do
-        local hex = LOG_HEX_COLORS[line.color] or "#EFE4CF"
-        table.insert(out, string.format("<color=%s>%s</color>", hex, escapeRichText(line.text)))
+        table.insert(out, formatLogLineRichText(line))
       end
 
       table.insert(out, "")
@@ -152,7 +176,7 @@ local function openTurnBlock(color, playerName, isTurnChange)
   if isTurnChange then
     summary = findResourceSummaryByColor(color)
     if summary then
-      table.insert(block.lines, { text = "  ▶ " .. summary, color = block.color })
+      table.insert(block.lines, { text = "  ▶ " .. summary, color = block.color, kind = "summary" })
     end
   end
 
@@ -165,8 +189,16 @@ local function openTurnBlock(color, playerName, isTurnChange)
 end
 
 function onPlayerTurn(player, previous_player)
-  -- Al terminar el turno del jugador anterior, limpiar sus acciones usadas
+  -- Al terminar el turno del jugador anterior, registrar resumen final y limpiar sus acciones usadas
   if previous_player and LOG_HEX_COLORS[previous_player.color] then
+    local prevBlock = turnBlocks[#turnBlocks]
+    if prevBlock and prevBlock.color == previous_player.color then
+      local prevSummary = findResourceSummaryByColor(previous_player.color)
+      if prevSummary then
+        table.insert(prevBlock.lines, { text = "  ◀ " .. prevSummary, color = previous_player.color, kind = "summary" })
+      end
+    end
+
     local prevCard = findResourceCardByColor(previous_player.color)
     if prevCard then
       pcall(function() prevCard.call("resetTurnActions") end)
@@ -184,6 +216,8 @@ function onPlayerTurn(player, previous_player)
     else
       printToAll(block.header, tint)
     end
+  elseif previous_player and LOG_HEX_COLORS[previous_player.color] then
+    refreshLogPanel()
   end
 end
 
@@ -192,17 +226,25 @@ function addActionLog(params)
 
   local color  = params.color or "White"
   local player = (type(params.player) == "string") and params.player or ""
+  local kind   = (type(params.kind) == "string") and params.kind or "normal"
   local block  = turnBlocks[#turnBlocks]
 
   if not block then
     block = openTurnBlock(color, player, false)
   end
 
+  local icon = "• "
+  if kind == "undo" then
+    icon = "✕ "
+  elseif kind == "special" then
+    icon = "★ "
+  end
+
   if block.color == color then
-    table.insert(block.lines, { text = "  • " .. params.text, color = color })
+    table.insert(block.lines, { text = "  " .. icon .. params.text, color = color, kind = kind })
   else
-    local prefix = (player ~= "") and ("    ↳ [" .. player .. "] ") or "    ↳ "
-    table.insert(block.lines, { text = prefix .. params.text, color = color })
+    local prefix = (player ~= "") and ("    ↳ [" .. player .. "] " .. icon) or ("    ↳ " .. icon)
+    table.insert(block.lines, { text = prefix .. params.text, color = color, kind = kind })
   end
 
   refreshLogPanel()
