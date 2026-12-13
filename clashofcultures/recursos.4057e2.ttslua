@@ -60,7 +60,6 @@ local CONFIG = {
   -- Menú desplegable de selección de acción en 2 columnas (sobre el cuerpo de la tarjeta)
   MENU_COL_X          = { -0.325, 0.325 },
   MENU_COL_BTN_WIDTH  = 610,
-  MENU_FULL_BTN_WIDTH = 1260,
   MENU_START_Z        = -0.635,
   MENU_STEP_Z         =  0.252,
   MENU_BTN_HEIGHT     =  210,
@@ -68,9 +67,10 @@ local CONFIG = {
   FREE_MENU_STEP_Z    =  0.280,
   FREE_MENU_HEIGHT    =  230,
 
-  -- Panel de fondo detrás del menú de acciones
+  -- Panel de fondo negro detrás del menú (XML UI con raycastTarget=false para no bloquear clics)
   MENU_BG_POS         = { 0.000, -0.005 },
   MENU_BG_SIZE        = { 1360, 1570 },
+  MENU_BG_HEX         = "#000000",
 
   -- Botón de cerrar (X) del menú de acciones (parte superior derecha)
   CLOSE_BTN_POS   = { 0.615, -0.893 },
@@ -98,7 +98,6 @@ local CONFIG = {
   COLOR_TRANSPARENT  = { 0, 0, 0, 0 },
   COLOR_HOVER        = { 1, 1, 1, 0.20 },
   COLOR_PRESS        = { 0, 0, 0, 0.25 },
-  COLOR_MENU_BG      = { 0.14, 0.10, 0.07, 0.94 }, -- Fondo oscuro del panel de acciones
 
   -- Paletas de colores por categoría de acción (estilo pergamino/madera)
   MENU_PALETTES = {
@@ -113,39 +112,38 @@ local CONFIG = {
   },
 }
 
--- Acciones posibles de Clash of Cultures (2 columnas por afinidad)
--- Columna 1: Ciudades y economía | Columna 2: Desarrollo, mapa y sociedad | Fila 6: Otra acción
+-- Acciones posibles de Clash of Cultures (solo indica col = 1 o 2 y color)
+-- Columna 1: Ciudades y economía | Columna 2: Desarrollo, mapa y sociedad
 local ACTION_CHOICES = {
   -- Columna 1: Ciudades y economía
-  { label = "Fundar\nciudad",         chat = "Fundar ciudad",                        tooltip = "Retira 1 Colono de un espacio no Yermo",                                             col = 1,      row = 1, palette = "green"   },
-  { label = "Activar:\nRecolectar",   chat = "Activar ciudad (Recolectar recursos)", tooltip = "Activar ciudad: Recolectar recursos",                                                col = 1,      row = 2, palette = "amber"   },
-  { label = "Activar:\nConstruir",    chat = "Activar ciudad (Construir Edificio)",  tooltip = "Activar ciudad: Construir un Edificio",                                              col = 1,      row = 3, palette = "amber"   },
-  { label = "Activar:\nReclutar",     chat = "Activar ciudad (Reclutar Unidades)",   tooltip = "Activar ciudad: Reclutar Unidades",                                                  col = 1,      row = 4, palette = "amber"   },
-  { label = "Impuestos",              chat = "Impuestos",                            tooltip = "Acción de Impuestos",                                                                col = 1,      row = 5, palette = "gold"    },
+  { label = "Fundar",         chat = "Fundar ciudad",                        tooltip = "Retira 1 Colono de un espacio no Yermo",                                             col = 1, color = "green"   },
+  { label = "Recolectar",   chat = "Activar ciudad (Recolectar recursos)", tooltip = "Activar ciudad: Recolectar recursos",                                                col = 1, color = "amber"   },
+  { label = "Construir",    chat = "Activar ciudad (Construir Edificio)",  tooltip = "Activar ciudad: Construir un Edificio",                                              col = 1, color = "amber"   },
+  { label = "Reclutar",     chat = "Activar ciudad (Reclutar Unidades)",   tooltip = "Activar ciudad: Reclutar Unidades",                                                  col = 1, color = "amber"   },
+  { label = "Impuestos",              chat = "Impuestos",                            tooltip = "Acción de Impuestos",                                                                col = 1, color = "gold"    },
   -- Columna 2: Desarrollo, mapa y sociedad
-  { label = "Avance",                 chat = "Avance",                               tooltip = "Paga 2 de Comida, Ideas u Oro",                                                      col = 2,      row = 1, palette = "blue"    },
-  { label = "Mover",                  chat = "Mover",                                tooltip = "Mover hasta 3 Unidades o grupos de Unidades diferentes",                             col = 2,      row = 2, palette = "red"     },
-  { label = "Incrementar\nFelicidad", chat = "Incrementar Felicidad",                tooltip = "Paga tantas fichas de Felicidad como el tamaño de la ciudad",                        col = 2,      row = 3, palette = "gold"    },
-  { label = "Influencia\ncultural",   chat = "Influencia cultural",                  tooltip = "Usa fichas de Cultura para reforzar el alcance o la tirada; solo 1 éxito por turno", col = 2,      row = 4, palette = "purple"  },
-  { label = "Asesinato",              chat = "Asesinato",                            tooltip = "Acción de Asesinato",                                                                col = 2,      row = 5, palette = "crimson" },
-  -- Fila inferior: ancho completo
-  { label = "Otra acción",            chat = "Otra acción",                          tooltip = "Otra acción",                                                                        col = "full", row = 6, palette = "wood"    },
-}
+  { label = "Avance",                 chat = "Avance",                               tooltip = "Paga 2 de Comida, Ideas u Oro",                                                      col = 2, color = "blue"    },
+  { label = "Mover",                  chat = "Mover",                                tooltip = "Mover hasta 3 Unidades o grupos de Unidades diferentes",                             col = 2, color = "red"     },
+  { label = "Incrementar\nFelicidad", chat = "Incrementar Felicidad",                tooltip = "Paga tantas fichas de Felicidad como el tamaño de la ciudad",                        col = 2, color = "gold"    },
+  { label = "Influencia\ncultural",   chat = "Influencia cultural",                  tooltip = "Usa fichas de Cultura para reforzar el alcance o la tirada; solo 1 éxito por turno", col = 2, color = "purple"  },
+  { label = "Asesinato",              chat = "Asesinato",                            tooltip = "Acción de Asesinato",                                                                col = 2, color = "crimson" },
+  { label = "Otra acción",            chat = "Otra acción",                          tooltip = "Otra acción",                                                                        col = 2, color = "wood"    },
+} 
 
--- Acciones gratuitas del tablero de avances (2 columnas por afinidad)
+-- Acciones gratuitas del tablero de avances (solo indica col = 1 o 2 y color)
 local FREE_ACTION_CHOICES = {
   -- Columna 1: Cultura, Felicidad y Eventos
-  { label = "Artes",                 chat = "Artes",                   tooltip = "Paga 1 Cultura para realizar una Acción de Influencia cultural",                col = 1, row = 1, palette = "purple"  },
-  { label = "Teatro y\nmúsica",      chat = "Teatro y música",         tooltip = "Intercambia 1 Felicidad por 1 Cultura, o viceversa",                            col = 1, row = 2, palette = "purple"  },
-  { label = "Votaciones",            chat = "Votaciones",              tooltip = "Paga 1 Felicidad para realizar una Acción de Incrementar Felicidad",            col = 1, row = 3, palette = "gold"    },
-  { label = "Trabajo\nforzado",      chat = "Trabajo forzado",         tooltip = "Paga 1 Felicidad para considerar ciudades enfadadas como neutrales este turno", col = 1, row = 4, palette = "crimson" },
-  { label = "Eventos",               chat = "Eventos",                 tooltip = "Eventos producido",                                                             col = 1, row = 5, palette = "blue"    },
+  { label = "Artes",                 chat = "Artes",                   tooltip = "Paga 1 Cultura para realizar una Acción de Influencia cultural",                col = 1, color = "purple"  },
+  { label = "Teatro y\nmúsica",      chat = "Teatro y música",         tooltip = "Intercambia 1 Felicidad por 1 Cultura, o viceversa",                            col = 1, color = "purple"  },
+  { label = "Votaciones",            chat = "Votaciones",              tooltip = "Paga 1 Felicidad para realizar una Acción de Incrementar Felicidad",            col = 1, color = "gold"    },
+  { label = "Trabajo\nforzado",      chat = "Trabajo forzado",         tooltip = "Paga 1 Felicidad para considerar ciudades enfadadas como neutrales este turno", col = 1, color = "crimson" },
+  { label = "Eventos",               chat = "Eventos",                 tooltip = "Eventos producido",                                                             col = 1, color = "blue"    },
   -- Columna 2: Economía y Acciones
-  { label = "Trueque",               chat = "Trueque",                 tooltip = "Descarta 1 carta a cambio de 1 de Oro o Cultura",                               col = 2, row = 1, palette = "gold"    },
-  { label = "Intercambio\nrecursos", chat = "intercambio de recursos", tooltip = "Intercambio de Recursos",                                                       col = 2, row = 2, palette = "gold"    },
-  { label = "Libertad\neconómica",   chat = "Libertad económica",      tooltip = "Paga 1 Felicidad para Recolectar (única Recolección del turno)",                col = 2, row = 3, palette = "amber"   },
-  { label = "Poder\nabsoluto",       chat = "Poder absoluto",          tooltip = "Paga 2 Felicidad para realizar una Acción adicional",                           col = 2, row = 4, palette = "red"     },
-  { label = "Otra acción\ngratis",   chat = "Otra acción gratis",      tooltip = "Carta de Acción especial",                                                      col = 2, row = 5, palette = "wood"    },
+  { label = "Trueque",               chat = "Trueque",                 tooltip = "Descarta 1 carta a cambio de 1 de Oro o Cultura",                               col = 2, color = "gold"    },
+  { label = "Intercambio\nrecursos", chat = "intercambio de recursos", tooltip = "Intercambio de Recursos",                                                       col = 2, color = "gold"    },
+  { label = "Libertad\neconómica",   chat = "Libertad económica",      tooltip = "Paga 1 Felicidad para Recolectar (única Recolección del turno)",                col = 2, color = "amber"   },
+  { label = "Poder\nabsoluto",       chat = "Poder absoluto",          tooltip = "Paga 2 Felicidad para realizar una Acción adicional",                           col = 2, color = "red"     },
+  { label = "Otra acción\ngratis",   chat = "Otra acción gratis",      tooltip = "Carta de Acción especial",                                                      col = 2, color = "wood"    },
 }
 
 local RESOURCES = {
@@ -377,22 +375,18 @@ local function buildUI()
     local act     = CONFIG.ACTION_BUTTONS[activeActionSlot]
     local choices = (act.menu == "free") and FREE_ACTION_CHOICES or ACTION_CHOICES
     local prefix  = (act.menu == "free") and "onSelectFreeAction_" or "onSelectAction_"
-    local bgY     = btnY + 0.02
-    local menuY   = btnY + 0.05
+    local menuY   = btnY + 0.04
 
-    -- Panel de fondo oscuro para ocultar la tabla de recursos detrás del menú
-    addBtn({
-      click_function = "noop",
-      function_owner = self,
-      label          = "",
-      position       = { CONFIG.MENU_BG_POS[1], bgY, CONFIG.MENU_BG_POS[2] },
-      scale          = CONFIG.BTN_SCALE,
-      width          = CONFIG.MENU_BG_SIZE[1],
-      height         = CONFIG.MENU_BG_SIZE[2],
-      color          = CONFIG.COLOR_MENU_BG,
-      hover_color    = CONFIG.COLOR_MENU_BG,
-      press_color    = CONFIG.COLOR_MENU_BG,
-    })
+    -- Panel de fondo negro vía XML UI con raycastTarget="false" (nunca bloquea los clics)
+    local xmlW = math.floor(CONFIG.MENU_BG_SIZE[1] * CONFIG.BTN_SCALE[1] / 5 + 0.5)
+    local xmlH = math.floor(CONFIG.MENU_BG_SIZE[2] * CONFIG.BTN_SCALE[3] / 5 + 0.5)
+    local xmlX = CONFIG.MENU_BG_POS[1] * 100
+    local xmlY = -CONFIG.MENU_BG_POS[2] * 100
+    local xmlZ = -((btnY + 0.01) * 100)
+    self.UI.setXml(string.format(
+      '<Panel color="%s" width="%d" height="%d" position="%.1f %.1f %.1f" raycastTarget="false"/>',
+      CONFIG.MENU_BG_HEX, xmlW, xmlH, xmlX, xmlY, xmlZ
+    ))
 
     -- Botón de cerrar (X) en la parte superior derecha
     addBtn({
@@ -416,12 +410,14 @@ local function buildUI()
     local stepZ      = isFreeMenu and CONFIG.FREE_MENU_STEP_Z  or CONFIG.MENU_STEP_Z
     local btnHeight  = isFreeMenu and CONFIG.FREE_MENU_HEIGHT  or CONFIG.MENU_BTN_HEIGHT
 
+    local rowCount = { 0, 0 }
     for idx, choice in ipairs(choices) do
-      local isFull = (choice.col == "full")
-      local x      = isFull and 0 or CONFIG.MENU_COL_X[choice.col or 1]
-      local z      = startZ + ((choice.row or idx) - 1) * stepZ
-      local w      = isFull and CONFIG.MENU_FULL_BTN_WIDTH or CONFIG.MENU_COL_BTN_WIDTH
-      local pal    = CONFIG.MENU_PALETTES[choice.palette] or CONFIG.MENU_PALETTES.wood
+      local col = (choice.col == 2) and 2 or 1
+      rowCount[col] = rowCount[col] + 1
+
+      local x   = CONFIG.MENU_COL_X[col]
+      local z   = startZ + (rowCount[col] - 1) * stepZ
+      local pal = CONFIG.MENU_PALETTES[choice.color] or CONFIG.MENU_PALETTES.wood
 
       addBtn({
         click_function = prefix .. idx,
@@ -430,7 +426,7 @@ local function buildUI()
         tooltip        = choice.tooltip,
         position       = { x, menuY, z },
         scale          = CONFIG.BTN_SCALE,
-        width          = w,
+        width          = CONFIG.MENU_COL_BTN_WIDTH,
         height         = btnHeight,
         font_size      = 74,
         color          = pal.bg,
@@ -440,6 +436,9 @@ local function buildUI()
       })
     end
   else
+    -- Quitar panel de fondo XML cuando se cierra el menú
+    self.UI.setXml("")
+
     -- 7 filas de recursos alineadas con la tabla de la imagen
     for i, res in ipairs(RESOURCES) do
       local z = CONFIG.ROW_Z[i]
